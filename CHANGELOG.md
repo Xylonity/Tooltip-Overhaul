@@ -2,6 +2,7 @@
 - Overlay textures can now be any size
 - Added optional .png.mcmeta files for overlay textures to set the size of each of their 9 pieces, along with other config entries
 - The overlay texture picker now also lists textures smaller than 132x132
+- Custom frames can now set their own max tooltip width and height (overriding the global options)
 - Fixed overlay textures replaced by a resource pack keeping their old size and frame count until the game was restarted
 
 # 2.1.1

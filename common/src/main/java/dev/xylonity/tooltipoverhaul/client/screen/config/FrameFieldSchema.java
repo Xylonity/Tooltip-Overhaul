@@ -59,6 +59,8 @@ final class FrameFieldSchema {
             new FieldSpec("tooltipPositionY", Kind.INT),
             new FieldSpec("mainPanelPaddingX", Kind.INT),
             new FieldSpec("mainPanelPaddingY", Kind.INT),
+            new FieldSpec("maxTooltipWidth", Kind.INT),
+            new FieldSpec("maxTooltipHeight", Kind.INT),
             "divider",
             new FieldSpec("disableDividerLine", Kind.BOOL),
             new FieldSpec("dividerLineType", Kind.CHOICE, "gradient", "static", "linear", "dashed", "dotted", "ornament", "gradient_ornament"),

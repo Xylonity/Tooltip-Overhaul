@@ -48,6 +48,8 @@ public record CustomFrameData(
         Optional<Integer> tooltipPositionY,
         Optional<Integer> mainPanelPaddingX,
         Optional<Integer> mainPanelPaddingY,
+        Optional<Integer> maxTooltipWidth,
+        Optional<Integer> maxTooltipHeight,
         Optional<Integer> dividerLineTopPadding,
         Optional<Integer> dividerLineBottomPadding,
         Optional<Float> iconSize,
@@ -397,6 +399,14 @@ public record CustomFrameData(
 
     public int getMainPanelPaddingY() {
         return mainPanelPaddingY.orElse(TooltipsConfig.MAIN_PANEL_PADDING_Y);
+    }
+
+    public int getMaxTooltipWidth() {
+        return maxTooltipWidth.orElse(TooltipsConfig.MAX_TOOLTIP_WIDTH);
+    }
+
+    public int getMaxTooltipHeight() {
+        return maxTooltipHeight.orElse(TooltipsConfig.MAX_TOOLTIP_HEIGHT);
     }
 
     public String getDividerLineColor() {

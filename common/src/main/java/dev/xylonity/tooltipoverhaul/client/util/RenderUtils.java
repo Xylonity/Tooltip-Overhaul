@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.AnimalArmorItem;
 import net.minecraft.world.item.ArmorItem;
@@ -195,6 +196,20 @@ public class RenderUtils {
         }
 
         return Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getMainPanelPaddingY).orElse(TooltipsConfig.MAIN_PANEL_PADDING_Y);
+    }
+
+    /**
+     * Max tooltip width as a percentage of the screen width
+     */
+    public static int getMaxTooltipWidth(TooltipContext context) {
+        return Mth.clamp(Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getMaxTooltipWidth).orElse(TooltipsConfig.MAX_TOOLTIP_WIDTH), 20, 100);
+    }
+
+    /**
+     * Max tooltip height as a percentage of the screen height
+     */
+    public static int getMaxTooltipHeight(TooltipContext context) {
+        return Mth.clamp(Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getMaxTooltipHeight).orElse(TooltipsConfig.MAX_TOOLTIP_HEIGHT), 10, 100);
     }
 
     public static String getInnerOverlayType(TooltipContext context) {
