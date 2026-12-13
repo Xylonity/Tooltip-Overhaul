@@ -1,6 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
-import dev.xylonity.tooltipoverhaul.client.util.Constants;
+import dev.xylonity.tooltipoverhaul.client.style.overlay.DefaultOverlay;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -278,9 +278,12 @@ final class SelectionPopup implements ConfigModal {
         }
 
         final int size = 36;
-        final int frameDimension = Constants.getOverlayFrameDimension();
-        final int frames = Math.max(1, preview.height() / frameDimension);
-        final int frameOffset = (int) ((System.currentTimeMillis() / Constants.getOverlayFrameTime()) % frames) * frameDimension;
+        final DefaultOverlay.OverlayTexture overlay = DefaultOverlay.textureOf(preview.texture());
+        final int frameWidth = Math.max(1, Math.min(overlay.sheet().frameWidth(), preview.width()));
+        final int frameHeight = overlay.sheet().frameHeight();
+        final int frameOffset = overlay.currentFrame() * frameHeight;
+        final int drawWidth = frameWidth >= frameHeight ? size : Math.max(1, size * frameWidth / frameHeight);
+        final int drawHeight = frameHeight >= frameWidth ? size : Math.max(1, size * frameHeight / frameWidth);
 
         graphics.fill(px, py, px + size, py + size, 0xFF0C0C10);
 
@@ -305,7 +308,7 @@ final class SelectionPopup implements ConfigModal {
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 200);
         try {
-            graphics.blit(preview.texture(), px, py, size, size, 0, frameOffset, frameDimension, frameDimension, preview.width(), preview.height());
+            graphics.blit(preview.texture(), px + (size - drawWidth) / 2, py + (size - drawHeight) / 2, drawWidth, drawHeight, 0, frameOffset, frameWidth, frameHeight, preview.width(), preview.height());
         }
         catch (RuntimeException ignored) {
             brokenTextures.add(preview.texture());

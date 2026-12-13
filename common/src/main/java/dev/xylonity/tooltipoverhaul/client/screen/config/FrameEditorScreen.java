@@ -10,7 +10,6 @@ import dev.xylonity.tooltipoverhaul.client.frame.CustomFrameSource;
 import dev.xylonity.tooltipoverhaul.client.frame.FrameTemplates;
 import dev.xylonity.tooltipoverhaul.client.style.preview.PreviewPanelDecorations;
 import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
-import dev.xylonity.tooltipoverhaul.client.util.Constants;
 import dev.xylonity.tooltipoverhaul.config.TooltipsConfig;
 import dev.xylonity.tooltipoverhaul.config.parser.ConfigColorParser;
 import net.minecraft.Util;
@@ -1787,10 +1786,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
             final ResourceLocation location = entry.getKey();
             SelectionPopup.FramePreview preview = null;
             try (InputStream stream = entry.getValue().open(); NativeImage image = NativeImage.read(stream)) {
-                if (image.getWidth() >= Constants.getOverlayFrameDimension()
-                        && image.getHeight() >= Constants.getOverlayFrameDimension()) {
-                    preview = new SelectionPopup.FramePreview(location, image.getWidth(), image.getHeight());
-                }
+                preview = new SelectionPopup.FramePreview(location, image.getWidth(), image.getHeight());
 
             }
             catch (Exception exception) {
