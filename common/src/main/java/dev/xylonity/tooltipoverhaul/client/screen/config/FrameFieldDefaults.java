@@ -60,6 +60,8 @@ final class FrameFieldDefaults {
             case "tooltipPositionY" -> Integer.toString(TooltipsConfig.TOOLTIP_POSITION_Y);
             case "mainPanelPaddingX" -> Integer.toString(TooltipsConfig.MAIN_PANEL_PADDING_X);
             case "mainPanelPaddingY" -> Integer.toString(TooltipsConfig.MAIN_PANEL_PADDING_Y);
+            case "maxTooltipWidth" -> Integer.toString(TooltipsConfig.MAX_TOOLTIP_WIDTH);
+            case "maxTooltipHeight" -> Integer.toString(TooltipsConfig.MAX_TOOLTIP_HEIGHT);
             case "dividerLineColor" -> TooltipsConfig.DIVIDER_LINE_COLOR;
             case "dividerLineTopPadding" -> Integer.toString(TooltipsConfig.DIVIDER_LINE_TOP_PADDING);
             case "dividerLineBottomPadding" -> Integer.toString(TooltipsConfig.DIVIDER_LINE_BOTTOM_PADDING);

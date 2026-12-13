@@ -14,7 +14,6 @@ import dev.xylonity.tooltipoverhaul.client.util.ModNameUtils;
 import dev.xylonity.tooltipoverhaul.client.util.RenderUtils;
 import dev.xylonity.tooltipoverhaul.client.util.TextAxis;
 import dev.xylonity.tooltipoverhaul.client.util.TextUtils;
-import dev.xylonity.tooltipoverhaul.config.TooltipsConfig;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
@@ -96,8 +95,9 @@ public class TooltipContext {
         this.paddingY = RenderUtils.calculatePadding(this, TextAxis.Y);
         this.positionCalculator = new TooltipPositionCalculator(this);
         this.sizeCalculator = new TooltipSizeCalculator(this);
-        if (TooltipsConfig.MAX_TOOLTIP_WIDTH < 100) {
-            final int maxWidth = screenWidth * Math.max(20, TooltipsConfig.MAX_TOOLTIP_WIDTH) / 100 - paddingX * 2;
+        final int maxWidthPercent = RenderUtils.getMaxTooltipWidth(this);
+        if (maxWidthPercent < 100) {
+            final int maxWidth = screenWidth * maxWidthPercent / 100 - paddingX * 2;
             this.components = TextUtils.wrapToWidth(this.components, font, maxWidth - TooltipLayout.titleInset(this), maxWidth);
         }
 

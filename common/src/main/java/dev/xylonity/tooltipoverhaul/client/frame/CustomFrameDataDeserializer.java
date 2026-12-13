@@ -56,6 +56,8 @@ public class CustomFrameDataDeserializer implements JsonDeserializer<CustomFrame
         final Optional<Integer> tooltipPositionY = parseInt(entry, "tooltipPositionY");
         final Optional<Integer> mainPanelPaddingX = parseInt(entry, "mainPanelPaddingX");
         final Optional<Integer> mainPanelPaddingY = parseInt(entry, "mainPanelPaddingY");
+        final Optional<Integer> maxTooltipWidth = parseInt(entry, "maxTooltipWidth");
+        final Optional<Integer> maxTooltipHeight = parseInt(entry, "maxTooltipHeight");
         final Optional<Integer> dividerLineTopPadding = parseInt(entry, "dividerLineTopPadding");
         final Optional<Integer> dividerLineBottomPadding = parseInt(entry, "dividerLineBottomPadding");
         final Optional<Float> iconSize = parseFloat(entry, "iconSize");
@@ -120,6 +122,8 @@ public class CustomFrameDataDeserializer implements JsonDeserializer<CustomFrame
                 tooltipPositionY,
                 mainPanelPaddingX,
                 mainPanelPaddingY,
+                maxTooltipWidth,
+                maxTooltipHeight,
                 dividerLineTopPadding,
                 dividerLineBottomPadding,
                 iconSize,

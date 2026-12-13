@@ -50,7 +50,7 @@ public class TooltipRenderer {
         final boolean scrollable = !TextUtils.shouldDisableScrolling(context);
         // The configured cap only applies when the overflow can be scrolled into view, otherwise it would just cut content
         if (scrollable) {
-            maxTooltipHeight = Math.min(maxTooltipHeight, screenHeight * Mth.clamp(TooltipsConfig.MAX_TOOLTIP_HEIGHT, 10, 100) / 100);
+            maxTooltipHeight = Math.min(maxTooltipHeight, screenHeight * RenderUtils.getMaxTooltipHeight(context) / 100);
         }
 
         final int cappedHeight = Math.min((int) uncappedSize.y, maxTooltipHeight);
