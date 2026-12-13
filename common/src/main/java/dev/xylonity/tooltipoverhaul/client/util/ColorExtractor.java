@@ -1,6 +1,7 @@
 package dev.xylonity.tooltipoverhaul.client.util;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import dev.xylonity.tooltipoverhaul.client.style.overlay.DefaultOverlay;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
@@ -27,25 +28,17 @@ public final class ColorExtractor {
     }
 
     public static int[] getOverlayGradient(ResourceLocation texture) {
-        int[][] allColors = GRADIENT_CACHE.computeIfAbsent(texture, ColorExtractor::computeAllFrames);
+        final DefaultOverlay.OverlayTexture overlay = DefaultOverlay.textureOf(texture);
+        int[][] allColors = GRADIENT_CACHE.computeIfAbsent(texture, tex -> computeAllFrames(tex, overlay.sheet().frameWidth(), overlay.sheet().frameHeight()));
         if (allColors.length == 0) {
             return new int[]{0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF};
         }
 
-        int idx = frameIndex(texture, allColors.length);
+        final int idx = overlay.currentFrame();
         return allColors[Math.max(0, Math.min(idx, allColors.length - 1))];
     }
 
-    private static int frameIndex(ResourceLocation texture, int frames) {
-        if (frames <= 1) {
-            return 0;
-        }
-
-        long now = System.currentTimeMillis();
-        return (int) ((now / Constants.getOverlayFrameTime()) % frames);
-    }
-
-    private static int[][] computeAllFrames(ResourceLocation texture) {
+    private static int[][] computeAllFrames(ResourceLocation texture, int frameWidth, int frameHeight) {
         try {
             Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(texture);
             if (resource.isEmpty()) {
@@ -56,7 +49,7 @@ public final class ColorExtractor {
                 int width = img.getWidth();
                 int height = img.getHeight();
 
-                int frames = Math.max(1, height / Constants.getOverlayFrameDimension());
+                int frames = Math.max(1, height / frameHeight);
                 // if it's not a clean multiple still do the best-effort with integer division
                 if (frames <= 0) {
                     frames = 1;
@@ -65,8 +58,8 @@ public final class ColorExtractor {
                 // Extracts the gradient for each frame
                 int[][] out = new int[frames][3];
                 for (int i = 0; i < frames; i++) {
-                    int frameOffset = i * Constants.getOverlayFrameDimension();
-                    out[i] = extractDominantGradient(img, width, height, frameOffset);
+                    int frameOffset = i * frameHeight;
+                    out[i] = extractDominantGradient(img, width, height, frameOffset, frameWidth, frameHeight);
                 }
 
                 return out;
@@ -79,12 +72,13 @@ public final class ColorExtractor {
 
     }
 
-    private static int[] extractDominantGradient(NativeImage image, int imageWidth, int imageHeight, int frameOffsetY) {
-        // Defining a sampling area here within the frame itself (avoiding edges)
-        int x0 = INNER_MARGIN;
-        int y0 = frameOffsetY + INNER_MARGIN;
-        int x1 = Math.min(Constants.getOverlayFrameDimension() - INNER_MARGIN, imageWidth);
-        int y1 = Math.min(frameOffsetY + Constants.getOverlayFrameDimension() - INNER_MARGIN, imageHeight);
+    private static int[] extractDominantGradient(NativeImage image, int imageWidth, int imageHeight, int frameOffsetY, int frameWidth, int frameHeight) {
+        int marginX = Math.min(INNER_MARGIN, frameWidth / 4);
+        int marginY = Math.min(INNER_MARGIN, frameHeight / 4);
+        int x0 = marginX;
+        int y0 = frameOffsetY + marginY;
+        int x1 = Math.min(frameWidth - marginX, imageWidth);
+        int y1 = Math.min(frameOffsetY + frameHeight - marginY, imageHeight);
 
         Integer base = extractDominantColorByHue(image, x0, y0, x1, y1);
         if (base == null) {

@@ -1,6 +1,8 @@
 package dev.xylonity.tooltipoverhaul.client.frame;
 
 import dev.xylonity.tooltipoverhaul.TooltipOverhaul;
+import dev.xylonity.tooltipoverhaul.client.style.overlay.DefaultOverlay;
+import dev.xylonity.tooltipoverhaul.client.util.ColorExtractor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -75,6 +77,9 @@ public class CustomFrameManager {
     public static void reset() {
         customFrames.clear();
         INIT = false;
+        // Textures and their .png.mcmeta may have changed along with the frames
+        DefaultOverlay.reset();
+        ColorExtractor.reset();
     }
 
     public static Optional<CustomFrameData> of(ItemStack stack) {
