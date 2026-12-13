@@ -1,4 +1,4 @@
-# 2.1.2
+# 2.2.0
 - Overlay textures can now be any size
 - Added optional .png.mcmeta files for overlay textures to set the size of each of their 9 pieces, along with other config entries
 - The overlay texture picker now also lists textures smaller than 132x132
