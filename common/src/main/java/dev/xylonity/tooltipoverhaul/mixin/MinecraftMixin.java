@@ -1,7 +1,6 @@
 package dev.xylonity.tooltipoverhaul.mixin;
 
 import dev.xylonity.tooltipoverhaul.client.render.PinnedTooltipState;
-import dev.xylonity.tooltipoverhaul.client.render.FadeRenderType;
 import dev.xylonity.tooltipoverhaul.client.style.preview.renderer.PreviewEntityCache;
 import dev.xylonity.tooltipoverhaul.client.util.TooltipScrollState;
 import net.minecraft.client.Minecraft;
@@ -20,13 +19,11 @@ public abstract class MinecraftMixin {
         PinnedTooltipState.screenChanged(screen);
         TooltipScrollState.reset();
         PreviewEntityCache.clear();
-        FadeRenderType.reset();
     }
 
-    @Inject(method = "updateLevelInEngines", at = @At("HEAD"))
+    @Inject(method = "updateLevelInEngines(Lnet/minecraft/client/multiplayer/ClientLevel;)V", at = @At("HEAD"))
     private void tooltipoverhaul$onLevelChanged(ClientLevel level, CallbackInfo ci) {
         PreviewEntityCache.clear();
-        FadeRenderType.reset();
     }
 
 }

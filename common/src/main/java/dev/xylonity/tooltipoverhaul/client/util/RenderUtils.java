@@ -1,36 +1,21 @@
 package dev.xylonity.tooltipoverhaul.client.util;
 
-import com.mojang.blaze3d.platform.Lighting;
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.xylonity.tooltipoverhaul.client.frame.CustomFrameData;
-import dev.xylonity.tooltipoverhaul.client.render.FadeRenderType;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
 import dev.xylonity.tooltipoverhaul.client.style.preview.PreviewPanelDecorations;
 import dev.xylonity.tooltipoverhaul.config.TooltipsConfig;
+import java.util.Optional;
 import net.minecraft.CrashReport;
 import net.minecraft.CrashReportCategory;
 import net.minecraft.ReportedException;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.AnimalArmorItem;
-import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TieredItem;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4f;
-
-import java.util.Optional;
 
 public class RenderUtils {
-
     public static String getTooltipLayout(TooltipContext context) {
         return Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getTooltipLayout).orElse(TooltipsConfig.TOOLTIP_LAYOUT);
     }
@@ -40,15 +25,18 @@ public class RenderUtils {
     }
 
     public static boolean hasIcon(TooltipContext context) {
-        return !context.getStack().isEmpty() && !Optional.ofNullable(context.getFrameData()).map(CustomFrameData::shouldDisableIcon).orElse(TooltipsConfig.DISABLE_ICON);
+        return !context.getStack().isEmpty()
+            && !Optional.ofNullable(context.getFrameData()).map(CustomFrameData::shouldDisableIcon).orElse(TooltipsConfig.DISABLE_ICON);
     }
 
     public static boolean hasRating(TooltipContext context) {
-        return !context.getStack().isEmpty() && Optional.ofNullable(context.getFrameData()).map(CustomFrameData::shouldShowRating).orElse(TooltipsConfig.SHOW_RATING);
+        return !context.getStack().isEmpty()
+            && Optional.ofNullable(context.getFrameData()).map(CustomFrameData::shouldShowRating).orElse(TooltipsConfig.SHOW_RATING);
     }
 
     public static boolean hasDividerLine(TooltipContext context) {
-        return !context.getStack().isEmpty() && !Optional.ofNullable(context.getFrameData()).map(CustomFrameData::shouldDisableDividerLine).orElse(TooltipsConfig.DISABLE_DIVIDER_LINE);
+        return !context.getStack().isEmpty()
+            && !Optional.ofNullable(context.getFrameData()).map(CustomFrameData::shouldDisableDividerLine).orElse(TooltipsConfig.DISABLE_DIVIDER_LINE);
     }
 
     public static boolean hasShadow(TooltipContext context) {
@@ -56,24 +44,19 @@ public class RenderUtils {
     }
 
     public static float getIconScale(TooltipContext context) {
-        final float scale = Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getIconSize).orElse(1f);
-        return Float.isFinite(scale) ? Math.max(0.5f, Math.min(2f, scale)) : 1f;
+        float scale = Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getIconSize).orElse(1.0F);
+        return Float.isFinite(scale) ? Math.max(0.5F, Math.min(2.0F, scale)) : 1.0F;
     }
 
     public static boolean effectsBehindText(TooltipContext context) {
         return Optional.ofNullable(context.getFrameData()).map(CustomFrameData::shouldRenderEffectsBehindText).orElse(TooltipsConfig.EFFECTS_BEHIND_TEXT);
     }
 
-    /**
-     * Only applies when there is a frame texture to move behind the text
-     */
     public static boolean frameBehindText(TooltipContext context) {
-        final String overlay = getOverlayLocation(context);
-        if (overlay == null || overlay.isBlank()) {
-            return false;
-        }
-
-        return Optional.ofNullable(context.getFrameData()).map(CustomFrameData::shouldRenderFrameBehindText).orElse(TooltipsConfig.FRAME_BEHIND_TEXT);
+        String overlay = getOverlayLocation(context);
+        return overlay != null && !overlay.isBlank()
+            ? Optional.ofNullable(context.getFrameData()).map(CustomFrameData::shouldRenderFrameBehindText).orElse(TooltipsConfig.FRAME_BEHIND_TEXT)
+            : false;
     }
 
     public static boolean hasVignette(TooltipContext context) {
@@ -87,33 +70,27 @@ public class RenderUtils {
     public static boolean hasPreviewOfStack(TooltipContext context) {
         if (context.isPinned()) {
             return false;
-        }
-
-        if (isComparisonActive(context)) {
+        } else if (isComparisonActive(context)) {
             return false;
+        } else {
+            return !context.getStack().isEmpty() && !ItemKinds.isArmor(context.getStack())
+                ? Optional.ofNullable(context.getFrameData())
+                    .map(data -> data.shouldShowSecondPanel(context))
+                    .orElse(ItemKinds.isTiered(context.getStack()) && TooltipsConfig.TIERED_ITEMS_RENDERER)
+                : false;
         }
-
-        if (!context.getStack().isEmpty() && !(context.getStack().getItem() instanceof ArmorItem)) {
-            return Optional.ofNullable(context.getFrameData()).map(data -> data.shouldShowSecondPanel(context)).orElse(context.getStack().getItem() instanceof TieredItem && TooltipsConfig.TIERED_ITEMS_RENDERER);
-        }
-
-        return false;
     }
 
     public static boolean hasPreviewOfArmorItem(TooltipContext context) {
         if (context.isPinned()) {
             return false;
-        }
-
-        if (isComparisonActive(context)) {
+        } else if (isComparisonActive(context)) {
             return false;
+        } else {
+            return ItemKinds.isArmor(context.getStack())
+                ? Optional.ofNullable(context.getFrameData()).map(data -> data.shouldShowSecondPanel(context)).orElse(TooltipsConfig.ARMOR_ITEMS_RENDERER)
+                : false;
         }
-
-        if (context.getStack().getItem() instanceof ArmorItem && !(context.getStack().getItem() instanceof AnimalArmorItem)) {
-            return Optional.ofNullable(context.getFrameData()).map(data -> data.shouldShowSecondPanel(context)).orElse(TooltipsConfig.ARMOR_ITEMS_RENDERER);
-        }
-
-        return false;
     }
 
     private static boolean isComparisonActive(TooltipContext context) {
@@ -121,27 +98,21 @@ public class RenderUtils {
     }
 
     public static int calculateSecondPanelSize(TooltipContext context, TextAxis axis) {
-        if (axis == TextAxis.X) {
-            return Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getSecondPanelSizeX).orElse(TooltipsConfig.SECOND_PANEL_SIZE_X);
-        }
-
-        return Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getSecondPanelSizeY).orElse(TooltipsConfig.SECOND_PANEL_SIZE_Y);
+        return axis == TextAxis.X
+            ? Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getSecondPanelSizeX).orElse(TooltipsConfig.SECOND_PANEL_SIZE_X)
+            : Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getSecondPanelSizeY).orElse(TooltipsConfig.SECOND_PANEL_SIZE_Y);
     }
 
     public static String getIconAppearAnimation(TooltipContext context) {
-        if (TooltipsConfig.REDUCED_MOTION || context.isPinned()) {
-            return "none";
-        }
-
-        return Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getIconAppearAnimation).orElse(TooltipsConfig.ICON_APPEAR_ANIMATION);
+        return !TooltipsConfig.REDUCED_MOTION && !context.isPinned()
+            ? Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getIconAppearAnimation).orElse(TooltipsConfig.ICON_APPEAR_ANIMATION)
+            : "none";
     }
 
     public static float getIconRotatingSpeed(TooltipContext context) {
-        if (TooltipsConfig.REDUCED_MOTION) {
-            return 0;
-        }
-
-        return Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getIconRotatingSpeed).orElse(TooltipsConfig.ICON_ROTATING_SPEED);
+        return TooltipsConfig.REDUCED_MOTION
+            ? 0.0F
+            : Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getIconRotatingSpeed).orElse(TooltipsConfig.ICON_ROTATING_SPEED);
     }
 
     public static String getIconBackgroundType(TooltipContext context) {
@@ -170,7 +141,8 @@ public class RenderUtils {
 
     public static PreviewPanelDecorations.SideTriangles getPreviewPanelSideTriangles(TooltipContext context) {
         return PreviewPanelDecorations.SideTriangles.fromString(
-                Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getPreviewPanelSideTriangles).orElse(TooltipsConfig.PREVIEW_PANEL_SIDE_TRIANGLES));
+            Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getPreviewPanelSideTriangles).orElse(TooltipsConfig.PREVIEW_PANEL_SIDE_TRIANGLES)
+        );
     }
 
     public static String getPreviewPanelCornerType(TooltipContext context) {
@@ -179,37 +151,30 @@ public class RenderUtils {
 
     public static PreviewPanelDecorations.BackgroundCornerType getPreviewPanelBackgroundCornerType(TooltipContext context) {
         return PreviewPanelDecorations.BackgroundCornerType.fromString(
-                Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getPreviewPanelBackgroundCornerType).orElse(TooltipsConfig.PREVIEW_PANEL_BACKGROUND_CORNER_TYPE));
+            Optional.ofNullable(context.getFrameData())
+                .map(CustomFrameData::getPreviewPanelBackgroundCornerType)
+                .orElse(TooltipsConfig.PREVIEW_PANEL_BACKGROUND_CORNER_TYPE)
+        );
     }
 
     public static int calculatePadding(TooltipContext context, TextAxis axis) {
         if (context.getStack().isEmpty()) {
-            if (axis == TextAxis.X) {
-                return TooltipsConfig.NO_STACK_TOOLTIP_PADDING_X;
-            }
-
-            return TooltipsConfig.NO_STACK_TOOLTIP_PADDING_Y;
+            return axis == TextAxis.X ? TooltipsConfig.NO_STACK_TOOLTIP_PADDING_X : TooltipsConfig.NO_STACK_TOOLTIP_PADDING_Y;
+        } else {
+            return axis == TextAxis.X
+                ? Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getMainPanelPaddingX).orElse(TooltipsConfig.MAIN_PANEL_PADDING_X)
+                : Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getMainPanelPaddingY).orElse(TooltipsConfig.MAIN_PANEL_PADDING_Y);
         }
-
-        if (axis == TextAxis.X) {
-            return Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getMainPanelPaddingX).orElse(TooltipsConfig.MAIN_PANEL_PADDING_X);
-        }
-
-        return Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getMainPanelPaddingY).orElse(TooltipsConfig.MAIN_PANEL_PADDING_Y);
     }
 
-    /**
-     * Max tooltip width as a percentage of the screen width
-     */
     public static int getMaxTooltipWidth(TooltipContext context) {
         return Mth.clamp(Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getMaxTooltipWidth).orElse(TooltipsConfig.MAX_TOOLTIP_WIDTH), 20, 100);
     }
 
-    /**
-     * Max tooltip height as a percentage of the screen height
-     */
     public static int getMaxTooltipHeight(TooltipContext context) {
-        return Mth.clamp(Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getMaxTooltipHeight).orElse(TooltipsConfig.MAX_TOOLTIP_HEIGHT), 10, 100);
+        return Mth.clamp(
+            Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getMaxTooltipHeight).orElse(TooltipsConfig.MAX_TOOLTIP_HEIGHT), 10, 100
+        );
     }
 
     public static String getInnerOverlayType(TooltipContext context) {
@@ -224,7 +189,9 @@ public class RenderUtils {
         return Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getBackgroundCornerType).orElse(TooltipsConfig.BACKGROUND_CORNER_TYPE);
     }
 
-    public static void fillBackgroundShape(GuiGraphics graphics, int x0, int y0, int x1, int y1, int color, PreviewPanelDecorations.BackgroundCornerType corner) {
+    public static void fillBackgroundShape(
+        GuiGraphicsExtractor graphics, int x0, int y0, int x1, int y1, int color, PreviewPanelDecorations.BackgroundCornerType corner
+    ) {
         if (corner == PreviewPanelDecorations.BackgroundCornerType.NOTCH) {
             graphics.fill(x0, y0 + 1, x1, y1 - 1, color);
             graphics.fill(x0 + 1, y0, x1 - 1, y1, color);
@@ -232,30 +199,20 @@ public class RenderUtils {
             graphics.fill(x0 + 1, y1, x1 - 1, y1 + 1, color);
             graphics.fill(x0 - 1, y0 + 1, x0, y1 - 1, color);
             graphics.fill(x1, y0 + 1, x1 + 1, y1 - 1, color);
-            return;
+        } else {
+            int trim = corner == PreviewPanelDecorations.BackgroundCornerType.ROUNDED ? 1 : 0;
+            graphics.fill(x0, y0, x1, y1, color);
+            graphics.fill(x0 + trim, y0 - 1, x1 - trim, y0, color);
+            graphics.fill(x0 + trim, y1, x1 - trim, y1 + 1, color);
+            graphics.fill(x0 - 1, y0 + trim, x0, y1 - trim, color);
+            graphics.fill(x1, y0 + trim, x1 + 1, y1 - trim, color);
+            if (corner == PreviewPanelDecorations.BackgroundCornerType.SQUARE) {
+                graphics.fill(x0 - 1, y0 - 1, x0, y0, color);
+                graphics.fill(x1, y0 - 1, x1 + 1, y0, color);
+                graphics.fill(x0 - 1, y1, x0, y1 + 1, color);
+                graphics.fill(x1, y1, x1 + 1, y1 + 1, color);
+            }
         }
-
-        final int trim = corner == PreviewPanelDecorations.BackgroundCornerType.ROUNDED ? 1 : 0;
-
-        // Background
-        graphics.fill(x0, y0, x1, y1, color);
-
-        // Top border
-        graphics.fill(x0 + trim, y0 - 1, x1 - trim, y0, color);
-        // Bottom border
-        graphics.fill(x0 + trim, y1, x1 - trim, y1 + 1, color);
-        // Left border
-        graphics.fill(x0 - 1, y0 + trim, x0, y1 - trim, color);
-        // Right border
-        graphics.fill(x1, y0 + trim, x1 + 1, y1 - trim, color);
-
-        if (corner == PreviewPanelDecorations.BackgroundCornerType.SQUARE) {
-            graphics.fill(x0 - 1, y0 - 1, x0, y0, color);
-            graphics.fill(x1, y0 - 1, x1 + 1, y0, color);
-            graphics.fill(x0 - 1, y1, x0, y1 + 1, color);
-            graphics.fill(x1, y1, x1 + 1, y1 + 1, color);
-        }
-
     }
 
     public static int cornerTrim(String type) {
@@ -264,83 +221,69 @@ public class RenderUtils {
             case "cut", "notch" -> 2;
             default -> 0;
         };
-
     }
 
-    public static void applyFrameCorners(GuiGraphics graphics, int x0, int y0, int width, int height, int topColor, int bottomColor, String type) {
-        final int[][] add;
-        // Which corners the style is applied to, as indices into the corners array below, in order top left, top right, bottom left and bottom right
-        int[] cornersToApply = {0, 1, 2, 3};
-
+    public static void applyFrameCorners(GuiGraphicsExtractor graphics, int x0, int y0, int width, int height, int topColor, int bottomColor, String type) {
+        int[] cornersToApply = new int[]{0, 1, 2, 3};
+        int[][] add;
         switch (type) {
-            case "rounded" -> {
-                add = new int[][]{};
-            }
-            case "bevel" -> {
+            case "rounded":
+                add = new int[0][];
+                break;
+            case "bevel":
                 add = new int[][]{{1, 1}};
-            }
-            case "inner" -> {
+                break;
+            case "inner":
                 add = new int[][]{{1, 1}};
-            }
-            case "cut" -> {
+                break;
+            case "cut":
                 add = new int[][]{{1, 1}};
-            }
-            case "thick" -> {
+                break;
+            case "thick":
                 add = new int[][]{{1, 1}, {2, 1}, {3, 1}, {1, 2}, {2, 2}, {1, 3}};
                 cornersToApply = new int[]{1};
-            }
-            case "full_thick" -> {
+                break;
+            case "full_thick":
                 add = new int[][]{{1, 1}, {2, 1}, {3, 1}, {1, 2}, {2, 2}, {1, 3}};
-            }
-            case "bracket" -> {
+                break;
+            case "bracket":
                 add = new int[][]{{2, 2}, {3, 2}, {2, 3}};
-            }
-            case "block" -> {
+                break;
+            case "block":
                 add = new int[][]{{1, 1}, {2, 1}, {1, 2}, {2, 2}};
-            }
-            case "notch" -> {
+                break;
+            case "notch":
                 add = new int[][]{{2, 1}, {1, 2}, {2, 2}};
-            }
-            case "weld" -> {
+                break;
+            case "weld":
                 add = new int[][]{{1, 1}, {2, 1}, {1, 2}};
-            }
-            case "gem" -> {
+                break;
+            case "gem":
                 add = new int[][]{{2, 1}, {4, 1}, {1, 2}, {3, 2}, {2, 3}, {1, 4}};
-            }
-            default -> {
+                break;
+            default:
                 return;
-            }
-
         }
 
-        final int xr = x0 + width - 1;
-        final int yb = y0 + height - 1;
+        int xr = x0 + width - 1;
+        int yb = y0 + height - 1;
+        int[][] corners = new int[][]{{x0, y0, 1, 1}, {xr, y0, -1, 1}, {x0, yb, 1, -1}, {xr, yb, -1, -1}};
 
-        // (cornerX, cornerY, inward X step, inward Y step) for each of the four corners
-        int[][] corners = {
-                {x0, y0, 1, 1},
-                {xr, y0, -1, 1},
-                {x0, yb, 1, -1},
-                {xr, yb, -1, -1}
-        };
+        for (int idx : cornersToApply) {
+            int[] corner = corners[idx];
+            int cornerX = corner[0];
+            int cornerY = corner[1];
+            int stepX = corner[2];
+            int stepY = corner[3];
+            int color = cornerY == y0 ? topColor : bottomColor;
 
-        for (final int idx : cornersToApply) {
-            final int[] corner = corners[idx];
-            final int cornerX = corner[0];
-            final int cornerY = corner[1];
-            final int stepX = corner[2];
-            final int stepY = corner[3];
-            final int color = cornerY == y0 ? topColor : bottomColor;
-
-            for (final int[] pixel : add) {
+            for (int[] pixel : add) {
                 fillPixel(graphics, cornerX + pixel[0] * stepX, cornerY + pixel[1] * stepY, color);
             }
-
         }
-
     }
 
-    private static void fillPixel(GuiGraphics graphics, int x, int y, int color) {
+    private static void fillPixel(GuiGraphicsExtractor graphics, int x, int y, int color) {
         graphics.fill(x, y, x + 1, y + 1, color);
     }
 
@@ -350,67 +293,42 @@ public class RenderUtils {
 
     public static void renderItem(TooltipContext context, @Nullable LivingEntity entity, @Nullable Level level, ItemStack stack, int seed) {
         if (!stack.isEmpty()) {
-            final BakedModel bakedmodel = Minecraft.getInstance().getItemRenderer().getModel(stack, level, entity, seed);
-            context.getPose().pushPose();
-
             try {
-                context.getPose().scale(16.0F, -16.0F, 16.0F);
-                final boolean flag = !bakedmodel.usesBlockLight();
-                if (flag) {
-                    Lighting.setupForFlatItems();
-                }
-
-                // Cutout/solid item render types don't blend, so the fade of the in/out animation (applied
-                // through the shader color alpha) has no visible effect on them
-                MultiBufferSource bufferSource = context.getBuffer();
-                if (RenderSystem.getShaderColor()[3] < 1.0f) {
-                    final MultiBufferSource delegate = bufferSource;
-                    bufferSource = type -> delegate.getBuffer(FadeRenderType.remap(type));
-                }
-
-                Minecraft.getInstance().getItemRenderer().render(stack, ItemDisplayContext.GUI, false, context.getPose(), bufferSource, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, bakedmodel);
-                context.flush();
-                if (flag) {
-                    Lighting.setupFor3DItems();
-                }
-
-            }
-            catch (Throwable throwable) {
-                final CrashReport crashreport = CrashReport.forThrowable(throwable, "Rendering item");
-                final CrashReportCategory crashreportcategory = crashreport.addCategory("Item being rendered");
+                context.renderItem3D(stack, entity, level, seed);
+            } catch (Throwable var8) {
+                CrashReport crashreport = CrashReport.forThrowable(var8, "Rendering item");
+                CrashReportCategory crashreportcategory = crashreport.addCategory("Item being rendered");
                 crashreportcategory.setDetail("Item Type", () -> String.valueOf(stack.getItem()));
                 crashreportcategory.setDetail("Item Components", () -> String.valueOf(stack.getComponents()));
                 crashreportcategory.setDetail("Item Foil", () -> String.valueOf(stack.hasFoil()));
                 throw new ReportedException(crashreport);
             }
-
-            context.getPose().popPose();
         }
-
     }
 
-    public static void renderFrameGradient(GuiGraphics graphics, int x, int y, int width, int height, int c1, int c2, int c3) {
+    public static void renderFrameGradient(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int c1, int c2, int c3) {
         renderFrameGradient(graphics, x, y, width, height, c1, c2, c3, 0, 0);
     }
 
-    public static void renderFrameGradient(GuiGraphics graphics, int x, int y, int width, int height, int c1, int c2, int c3, int trimTop, int trimBottom) {
-        final int mid = height / 2;
+    public static void renderFrameGradient(
+        GuiGraphicsExtractor graphics, int x, int y, int width, int height, int c1, int c2, int c3, int trimTop, int trimBottom
+    ) {
+        int mid = height / 2;
+
         for (int lineX : new int[]{x, x + width - 1}) {
             gradientColumn(graphics, lineX, y, y + mid, c1, c2, trimTop, 0);
             gradientColumn(graphics, lineX, y + mid, y + height, c2, c3, 0, trimBottom);
         }
-
     }
 
-    private static void gradientColumn(GuiGraphics graphics, int x, int y0, int y1, int c0, int c1, int trimTop, int trimBottom) {
-        final int top = y0 + trimTop, bottom = y1 - trimBottom, span = y1 - y0;
-        if (bottom <= top || span <= 0) {
-            return;
+    private static void gradientColumn(GuiGraphicsExtractor graphics, int x, int y0, int y1, int c0, int c1, int trimTop, int trimBottom) {
+        int top = y0 + trimTop;
+        int bottom = y1 - trimBottom;
+        int span = y1 - y0;
+        if (bottom > top && span > 0) {
+            int topColor = trimTop == 0 ? c0 : ColorUtils.lerpColor(c0, c1, (float)trimTop / span);
+            int bottomColor = trimBottom == 0 ? c1 : ColorUtils.lerpColor(c0, c1, (float)(span - trimBottom) / span);
+            graphics.fillGradient(x, top, x + 1, bottom, topColor, bottomColor);
         }
-
-        final int topColor = trimTop == 0 ? c0 : ColorUtils.lerpColor(c0, c1, (float) trimTop / span);
-        final int bottomColor = trimBottom == 0 ? c1 : ColorUtils.lerpColor(c0, c1, (float) (span - trimBottom) / span);
-        graphics.fillGradient(x, top, x + 1, bottom, topColor, bottomColor);
     }
-
 }

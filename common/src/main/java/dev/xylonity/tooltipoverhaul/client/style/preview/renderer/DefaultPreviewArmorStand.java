@@ -1,18 +1,19 @@
 package dev.xylonity.tooltipoverhaul.client.style.preview.renderer;
 
-import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.math.Axis;
 import dev.xylonity.tooltipoverhaul.client.layer.impl.PreviewRendererLayer;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
+import dev.xylonity.tooltipoverhaul.client.render.gui.Gui3D;
 import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
+import dev.xylonity.tooltipoverhaul.client.util.ItemKinds;
 import dev.xylonity.tooltipoverhaul.client.util.RenderUtils;
 import dev.xylonity.tooltipoverhaul.client.util.TextAxis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.decoration.ArmorStand;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec2;
+import org.joml.Matrix4f;
 
 public class DefaultPreviewArmorStand implements PreviewRendererLayer {
 
@@ -24,7 +25,8 @@ public class DefaultPreviewArmorStand implements PreviewRendererLayer {
         int y0 = (int) startPosition.y;
         int x1 = (int) endPosition.x;
 
-        if (!(context.getStack().getItem() instanceof ArmorItem armorItem)) {
+        final EquipmentSlot slot = ItemKinds.equipmentSlot(context.getStack());
+        if (slot == null || !ItemKinds.isArmor(context.getStack())) {
             return;
         }
 
@@ -35,7 +37,7 @@ public class DefaultPreviewArmorStand implements PreviewRendererLayer {
             final float iconScale = Math.min(sizeX, sizeY) / 20f;
             context.translate(x1 + sizeX / 2f + 2 - 8 * iconScale, y0 + sizeY / 2f - 8 * iconScale, 0);
             context.scale(iconScale, iconScale, 1f);
-            context.getGraphics().renderItem(context.getStack(), 0, 0);
+            context.getGraphics().item(context.getStack(), 0, 0);
             return;
         }
 
@@ -52,17 +54,13 @@ public class DefaultPreviewArmorStand implements PreviewRendererLayer {
 
         final ArmorStand armorStand = PreviewEntityCache.armorStand(minecraft.level);
 
-        armorStand.setItemSlot(armorItem.getEquipmentSlot(), context.getStack());
+        armorStand.setItemSlot(slot, context.getStack());
 
-        Lighting.setupForEntityInInventory();
-        EntityRenderDispatcher renderer = Minecraft.getInstance().getEntityRenderDispatcher();
-        renderer.setRenderShadow(false);
         try {
-            renderer.render(armorStand, 0, 0, 0, 0, 1, context.getPose(), context.getBuffer(), 0xF000F0);
+            Gui3D.entity(context.getGraphics(), new Matrix4f(context.getPose3D()), armorStand, -1, -0.2f, -1, 1, 2.2f, 1);
         }
         finally {
-            armorStand.setItemSlot(armorItem.getEquipmentSlot(), ItemStack.EMPTY);
-            renderer.setRenderShadow(true);
+            armorStand.setItemSlot(slot, ItemStack.EMPTY);
         }
 
     }

@@ -1,7 +1,7 @@
 package dev.xylonity.tooltipoverhaul.compat.glitchcore;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.world.item.ItemStack;
@@ -22,7 +22,7 @@ public final class GlitchcoreTooltipProxy {
     private static final String MANAGER_CLASS = "glitchcore.event.EventManager";
 
     @SuppressWarnings("unchecked")
-    public static List<ClientTooltipComponent> gather(GuiGraphics graphics, ItemStack stack, List<ClientTooltipComponent> components, Font font, int mouseX, int mouseY, int screenWidth, int screenHeight, ClientTooltipPositioner positioner) {
+    public static List<ClientTooltipComponent> gather(GuiGraphicsExtractor graphics, ItemStack stack, List<ClientTooltipComponent> components, Font font, int mouseX, int mouseY, int screenWidth, int screenHeight, ClientTooltipPositioner positioner) {
         try {
             final List<ClientTooltipComponent> mutable = new ArrayList<>(components);
 
@@ -32,7 +32,7 @@ public final class GlitchcoreTooltipProxy {
             final Class<?> managerClass = Class.forName(MANAGER_CLASS, false, loader);
 
             final Constructor<?> constructor = eventClass.getConstructor(
-                    ItemStack.class, GuiGraphics.class, int.class, int.class, int.class, int.class,
+                    ItemStack.class, GuiGraphicsExtractor.class, int.class, int.class, int.class, int.class,
                     List.class, Font.class, ClientTooltipPositioner.class
             );
             final Object event = constructor.newInstance(stack, graphics, mouseX, mouseY, screenWidth, screenHeight, mutable, font, positioner);

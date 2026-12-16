@@ -1,25 +1,21 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
-import net.minecraft.Util;
+import dev.xylonity.tooltipoverhaul.client.util.GuiInput;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
 
-/**
- * Common screen shared by the complete configuration screen family
- */
 abstract class AbstractConfigScreen extends Screen {
-
     private static final int MODAL_LAYER_Z = 4000;
-
     protected final Screen parent;
     protected final int accent;
-
     protected final Minecraft minecraft = Minecraft.getInstance();
-
     protected final long openedAt = Util.getMillis();
-
     protected final ConfigModalHost modals = new ConfigModalHost();
 
     protected AbstractConfigScreen(Component title, Screen parent, int accent) {
@@ -28,140 +24,135 @@ abstract class AbstractConfigScreen extends Screen {
         this.accent = accent;
     }
 
-    @Override
     protected final void init() {
-        modals.clear();
-        initScreen();
+        this.modals.clear();
+        this.initScreen();
     }
 
-    /**
-     * Builds the concrete screen after shared transient state has been reset
-     */
     protected abstract void initScreen();
 
-    @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        ;;
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
     }
 
-    protected final void renderScreenShell(GuiGraphics graphics, String description) {
-        ConfigScreenStyle.renderBackground(graphics, width, height, ConfigScreenStyle.HEADER_HEIGHT, accent);
-        ConfigScreenStyle.renderBrandedHeader(graphics, font, width, title.getString(), description, openedAt);
+    protected final void renderScreenShell(GuiGraphicsExtractor graphics, String description) {
+        ConfigScreenStyle.renderBackground(graphics, this.width, this.height, 46, this.accent);
+        ConfigScreenStyle.renderBrandedHeader(graphics, this.font, this.width, this.title.getString(), description, this.openedAt);
     }
 
     protected final void returnToParent() {
-        minecraft.setScreen(parent);
+        this.minecraft.setScreen(this.parent);
     }
 
-    protected final void addCenteredFooterButtons(int buttonWidth, int gap, FooterAction... actions) {
-        final int totalWidth = buttonWidth * actions.length + gap * Math.max(0, actions.length - 1);
-        final int startX = (width - totalWidth) / 2;
-        final int buttonY = height - 26;
+    protected final void addCenteredFooterButtons(int buttonWidth, int gap, AbstractConfigScreen.FooterAction... actions) {
+        int totalWidth = buttonWidth * actions.length + gap * Math.max(0, actions.length - 1);
+        int startX = (this.width - totalWidth) / 2;
+        int buttonY = this.height - 26;
+
         for (int index = 0; index < actions.length; index++) {
-            final FooterAction action = actions[index];
-            final FlatButton button = new FlatButton(startX + index * (buttonWidth + gap), buttonY, buttonWidth, 18, action.label(),
-                    ignored -> action.press().run(), accent, action.primary()).withEntranceDelay(action.entranceDelay());
-            addRenderableWidget(button);
+            AbstractConfigScreen.FooterAction action = actions[index];
+            FlatButton button = new FlatButton(
+                    startX + index * (buttonWidth + gap),
+                    buttonY,
+                    buttonWidth,
+                    18,
+                    action.label(),
+                    ignored -> action.press().run(),
+                    this.accent,
+                    action.primary()
+                )
+                .withEntranceDelay(action.entranceDelay());
+            this.addRenderableWidget(button);
         }
-
     }
 
-    /**
-     * Renders the modal above the screen own overlays
-     */
-    protected final void renderModalLayer(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.pose().pushPose();
+    protected final void renderModalLayer(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        graphics.pose().pushMatrix();
 
-        graphics.pose().translate(0, 0, MODAL_LAYER_Z);
         try {
-            modals.render(graphics, mouseX, mouseY, partialTick);
+            this.modals.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        } finally {
+            graphics.pose().popMatrix();
         }
-        finally {
-            graphics.pose().popPose();
-        }
-
     }
 
-    @Override
-    public final boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return modals.mouseClicked(mouseX, mouseY, button) || handleMouseClicked(mouseX, mouseY, button);
+    public final boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
+        return this.modals.mouseClicked(event, doubleClick) || this.handleMouseClicked(mouseX, mouseY, button);
     }
 
     protected boolean handleMouseClicked(double mouseX, double mouseY, int button) {
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(GuiInput.click(mouseX, mouseY, button), false);
     }
 
-    @Override
-    public final boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-        return modals.mouseDragged(mouseX, mouseY, button, deltaX, deltaY) || handleMouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+    public final boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
+        return this.modals.mouseDragged(event, deltaX, deltaY) || this.handleMouseDragged(mouseX, mouseY, button, deltaX, deltaY);
     }
 
     protected boolean handleMouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+        return super.mouseDragged(GuiInput.click(mouseX, mouseY, button), deltaX, deltaY);
     }
 
-    @Override
-    public final boolean mouseReleased(double mouseX, double mouseY, int button) {
-        return modals.mouseReleased(mouseX, mouseY, button) || handleMouseReleased(mouseX, mouseY, button);
+    public final boolean mouseReleased(MouseButtonEvent event) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
+        return this.modals.mouseReleased(event) || this.handleMouseReleased(mouseX, mouseY, button);
     }
 
     protected boolean handleMouseReleased(double mouseX, double mouseY, int button) {
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(GuiInput.click(mouseX, mouseY, button));
     }
 
-    @Override
     public final boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double delta) {
-        return modals.mouseScrolled(mouseX, mouseY, delta) || handleMouseScrolled(mouseX, mouseY, delta);
+        return this.modals.mouseScrolled(mouseX, mouseY, delta) || this.handleMouseScrolled(mouseX, mouseY, delta);
     }
 
     protected boolean handleMouseScrolled(double mouseX, double mouseY, double delta) {
-        return super.mouseScrolled(mouseX, mouseY, 0, delta);
+        return super.mouseScrolled(mouseX, mouseY, 0.0, delta);
     }
 
-    @Override
-    public final boolean keyPressed(int key, int scanCode, int modifiers) {
-        return modals.keyPressed(key, scanCode, modifiers) || handleKeyPressed(key, scanCode, modifiers);
+    public final boolean keyPressed(KeyEvent event) {
+        int key = event.key();
+        int scanCode = event.scancode();
+        int modifiers = event.modifiers();
+        return this.modals.keyPressed(event) || this.handleKeyPressed(key, scanCode, modifiers);
     }
 
     protected boolean handleKeyPressed(int key, int scanCode, int modifiers) {
-        return super.keyPressed(key, scanCode, modifiers);
+        return super.keyPressed(GuiInput.key(key, scanCode, modifiers));
     }
 
-    @Override
-    public final boolean charTyped(char character, int modifiers) {
-        return modals.charTyped(character, modifiers) || handleCharTyped(character, modifiers);
+    public final boolean charTyped(CharacterEvent event) {
+        char character = (char)event.codepoint();
+        int modifiers = 0;
+        return this.modals.charTyped(event) || this.handleCharTyped(character, modifiers);
     }
 
     protected boolean handleCharTyped(char character, int modifiers) {
-        return super.charTyped(character, modifiers);
+        return super.charTyped(GuiInput.character(character, modifiers));
     }
 
-    @Override
     public final void tick() {
-        tickBeforeModals();
-        modals.tick();
-        tickScreen();
+        this.tickBeforeModals();
+        this.modals.tick();
+        this.tickScreen();
     }
 
     protected void tickBeforeModals() {
-        ;;
     }
 
     protected void tickScreen() {
         super.tick();
     }
 
-    protected record FooterAction(
-            Component label,
-            Runnable press,
-            boolean primary,
-            int entranceDelay
-    ) {
-
+    protected record FooterAction(Component label, Runnable press, boolean primary, int entranceDelay) {
         protected FooterAction(Component label, Runnable press, boolean primary) {
             this(label, press, primary, 0);
         }
-
     }
-
 }

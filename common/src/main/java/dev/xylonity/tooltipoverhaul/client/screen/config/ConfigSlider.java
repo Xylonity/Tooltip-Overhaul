@@ -1,22 +1,20 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
-import net.minecraft.Util;
+import dev.xylonity.tooltipoverhaul.client.util.ColorUtils;
+import dev.xylonity.tooltipoverhaul.client.util.GuiInput;
+import java.util.Locale;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
-
-import java.util.Locale;
-
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.drawCard;
-import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.*;
+import net.minecraft.util.Util;
 
 final class ConfigSlider extends AbstractWidget {
-
     private final double min;
     private final double max;
     private double value;
@@ -34,199 +32,181 @@ final class ConfigSlider extends AbstractWidget {
         this.value = Math.max(min, Math.min(max, value));
         this.integerMode = integerMode;
         this.accent = accent;
-        setTooltip(Tooltip.create(Component.translatable("tooltipoverhaul.config.slider_hint")));
+        this.setTooltip(Tooltip.create(Component.translatable("tooltipoverhaul.config.slider_hint")));
     }
 
-    /**
-     * Right click types a value directly
-     */
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 1 && active && visible && clicked(mouseX, mouseY)) {
-            if (!editing) {
-                editing = true;
-                editBuffer = formatCurrent();
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
+        if (button == 1 && this.active && this.visible && this.isMouseOver(mouseX, mouseY)) {
+            if (!this.editing) {
+                this.editing = true;
+                this.editBuffer = this.formatCurrent();
+            }
+
+            return true;
+        } else {
+            return super.mouseClicked(event, doubleClick);
+        }
+    }
+
+    double getValueRaw() {
+        return this.integerMode ? Math.round(this.value) : this.value;
+    }
+
+    void setValueRaw(double value) {
+        this.value = Math.max(this.min, Math.min(this.max, value));
+    }
+
+    private double fraction() {
+        return this.max <= this.min ? 0.0 : (this.value - this.min) / (this.max - this.min);
+    }
+
+    private void updateFromMouse(double mouseX) {
+        double progress = Math.max(0.0, Math.min(1.0, (mouseX - this.getX()) / this.getWidth()));
+        this.value = this.min + progress * (this.max - this.min);
+        if (this.integerMode) {
+            this.value = Math.round(this.value);
+        }
+    }
+
+    public void onClick(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        if (this.editing) {
+            this.commitEdit();
+        } else if (GuiInput.hasControlDown() && GuiInput.hasShiftDown()) {
+            this.editing = true;
+            this.editBuffer = this.formatCurrent();
+        } else {
+            this.dragging = true;
+            this.updateFromMouse(mouseX);
+        }
+    }
+
+    protected void onDrag(MouseButtonEvent event, double deltaX, double deltaY) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        if (this.dragging) {
+            this.updateFromMouse(mouseX);
+        }
+    }
+
+    public void onRelease(MouseButtonEvent event) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        this.dragging = false;
+    }
+
+    public void setFocused(boolean focused) {
+        super.setFocused(focused);
+        if (!focused && this.editing) {
+            this.commitEdit();
+        }
+    }
+
+    public boolean keyPressed(KeyEvent event) {
+        int key = event.key();
+        int scanCode = event.scancode();
+        int modifiers = event.modifiers();
+        if (!this.editing) {
+            return false;
+        } else {
+            if (key == 257 || key == 335) {
+                this.commitEdit();
+            } else if (key == 256) {
+                this.editing = false;
+            } else {
+                if (key != 259) {
+                    return false;
+                }
+
+                if (!this.editBuffer.isEmpty()) {
+                    this.editBuffer = this.editBuffer.substring(0, this.editBuffer.length() - 1);
+                }
             }
 
             return true;
         }
-
-        return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    double getValueRaw() {
-        return integerMode ? Math.round(value) : value;
-    }
-
-    void setValueRaw(double value) {
-        this.value = Math.max(min, Math.min(max, value));
-    }
-
-    private double fraction() {
-        return max <= min ? 0 : (value - min) / (max - min);
-    }
-
-    private void updateFromMouse(double mouseX) {
-        final double progress = Math.max(0, Math.min(1, (mouseX - getX()) / getWidth()));
-        value = min + progress * (max - min);
-        if (integerMode) {
-            value = Math.round(value);
-        }
-
-    }
-
-    @Override
-    public void onClick(double mouseX, double mouseY) {
-        if (editing) {
-            commitEdit();
-        }
-        else if (Screen.hasControlDown() && Screen.hasShiftDown()) {
-            editing = true;
-            editBuffer = formatCurrent();
-        }
-        else {
-            dragging = true;
-            updateFromMouse(mouseX);
-        }
-
-    }
-
-    @Override
-    protected void onDrag(double mouseX, double mouseY, double deltaX, double deltaY) {
-        if (dragging) {
-            updateFromMouse(mouseX);
-        }
-
-    }
-
-    @Override
-    public void onRelease(double mouseX, double mouseY) {
-        dragging = false;
-    }
-
-    @Override
-    public void setFocused(boolean focused) {
-        super.setFocused(focused);
-        if (!focused && editing) {
-            commitEdit();
-        }
-
-    }
-
-    @Override
-    public boolean keyPressed(int key, int scanCode, int modifiers) {
-        if (!editing) {
+    public boolean charTyped(CharacterEvent event) {
+        char character = (char)event.codepoint();
+        int modifiers = 0;
+        if (!this.editing) {
             return false;
-        }
-
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-            commitEdit();
-        }
-        else if (key == GLFW.GLFW_KEY_ESCAPE) {
-            editing = false;
-        }
-        else if (key == GLFW.GLFW_KEY_BACKSPACE) {
-            if (!editBuffer.isEmpty()) {
-                editBuffer = editBuffer.substring(0, editBuffer.length() - 1);
+        } else {
+            if (Character.isDigit(character) || character == '-' || !this.integerMode && (character == '.' || character == ',')) {
+                this.editBuffer = this.editBuffer + (character == ',' ? '.' : character);
             }
 
+            return true;
         }
-        else {
-            return false;
-        }
-
-        return true;
-    }
-
-    @Override
-    public boolean charTyped(char character, int modifiers) {
-        if (!editing) {
-            return false;
-        }
-
-        if (Character.isDigit(character) || character == '-' || !integerMode && (character == '.' || character == ',')) {
-            editBuffer += character == ',' ? '.' : character;
-        }
-
-        return true;
     }
 
     private void commitEdit() {
-        editing = false;
+        this.editing = false;
+
         try {
-            setValueRaw(Double.parseDouble(editBuffer.trim()));
-            if (integerMode) {
-                value = Math.round(value);
+            this.setValueRaw(Double.parseDouble(this.editBuffer.trim()));
+            if (this.integerMode) {
+                this.value = Math.round(this.value);
             }
-
+        } catch (NumberFormatException var2) {
         }
-        catch (NumberFormatException ignored) {
-            ;;
-        }
-
     }
 
     private String formatCurrent() {
-        if (integerMode) {
-            return String.valueOf((long) getValueRaw());
+        if (this.integerMode) {
+            return String.valueOf((long)this.getValueRaw());
+        } else {
+            double raw = this.getValueRaw();
+            return raw == Math.floor(raw) && !Double.isInfinite(raw)
+                ? String.valueOf((long)raw)
+                : String.format(Locale.ROOT, "%.6f", raw).replaceAll("0+$", "").replaceAll("\\.$", "");
         }
-
-        final double raw = getValueRaw();
-        if (raw == Math.floor(raw) && !Double.isInfinite(raw)) {
-            return String.valueOf((long) raw);
-        }
-
-        return String.format(Locale.ROOT, "%.6f", raw).replaceAll("0+$", "").replaceAll("\\.$", "");
     }
 
-    @Override
-    protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        final int x0 = getX();
-        final int y0 = getY();
-        final int width = getWidth();
-        final int height = getHeight();
-        final int[] channels = rgb(accent);
-        final boolean hovered = mouseX >= x0 && mouseX < x0 + width && mouseY >= y0 && mouseY < y0 + height;
-        activeAnimation = hovered || dragging ? Math.min(1f, activeAnimation + 0.15f) : Math.max(0f, activeAnimation - 0.1f);
-        final Minecraft client = Minecraft.getInstance();
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        int x0 = this.getX();
+        int y0 = this.getY();
+        int width = this.getWidth();
+        int height = this.getHeight();
+        int[] channels = ColorUtils.rgb(this.accent);
+        boolean hovered = mouseX >= x0 && mouseX < x0 + width && mouseY >= y0 && mouseY < y0 + height;
+        this.activeAnimation = !hovered && !this.dragging ? Math.max(0.0F, this.activeAnimation - 0.1F) : Math.min(1.0F, this.activeAnimation + 0.15F);
+        Minecraft client = Minecraft.getInstance();
+        if (this.editing) {
+            ConfigScreenStyle.drawCard(graphics, x0, y0, x0 + width, y0 + height, -15329768, this.accent);
+            String text = this.editBuffer + (Util.getMillis() / 400L % 2L == 0L ? "_" : "");
+            graphics.text(client.font, text, x0 + (width - client.font.width(text)) / 2, y0 + (height - 9) / 2 + 1, -1513240, false);
+        } else {
+            int border = ColorUtils.mixRgb(3815998, ColorUtils.dimAccent(this.accent), this.activeAnimation);
+            ConfigScreenStyle.drawCard(graphics, x0, y0, x0 + width, y0 + height, -15066596, 0xFF000000 | border);
+            int fillWidth = (int)(width * this.fraction());
+            if (fillWidth > 1) {
+                float boost = 1.0F + this.activeAnimation * 0.4F;
+                int red = Math.min(255, (int)(channels[0] / 3.0F * boost));
+                int green = Math.min(255, (int)(channels[1] / 3.0F * boost));
+                int blue = Math.min(255, (int)(channels[2] / 3.0F * boost));
+                graphics.fill(x0 + 1, y0 + 1, Math.min(x0 + fillWidth, x0 + width - 1), y0 + height - 1, 0xFF000000 | red << 16 | green << 8 | blue);
+            }
 
-        if (editing) {
-            drawCard(graphics, x0, y0, x0 + width, y0 + height, 0xFF161618, accent);
-            String text = editBuffer + ((Util.getMillis() / 400L) % 2 == 0 ? "_" : "");
-            graphics.drawString(client.font, text, x0 + (width - client.font.width(text)) / 2, y0 + (height - client.font.lineHeight) / 2 + 1, 0xFFE8E8E8, false);
-            return;
+            int thumbX = x0 + Math.max(0, Math.min(width - 3, fillWidth - 1));
+            graphics.fill(thumbX, y0, thumbX + 3, y0 + height, this.accent);
+            if (this.activeAnimation > 0.05F) {
+                int glowAlpha = (int)(80.0F * this.activeAnimation);
+                int glow = glowAlpha << 24 | channels[0] << 16 | channels[1] << 8 | channels[2];
+                graphics.fill(thumbX - 1, y0 + 1, thumbX, y0 + height - 1, glow);
+                graphics.fill(thumbX + 3, y0 + 1, thumbX + 4, y0 + height - 1, glow);
+            }
+
+            String text = this.integerMode ? String.valueOf((long)this.getValueRaw()) : String.format("%.3f", this.getValueRaw());
+            graphics.text(client.font, text, x0 + (width - client.font.width(text)) / 2, y0 + (height - 9) / 2 + 1, -3092272, false);
         }
-
-        final int border = mixRgb(0x3A3A3E, dimAccent(accent), activeAnimation);
-
-        drawCard(graphics, x0, y0, x0 + width, y0 + height, 0xFF1A1A1C, 0xFF000000 | border);
-
-        final int fillWidth = (int) (width * fraction());
-        if (fillWidth > 1) {
-            final float boost = 1f + activeAnimation * 0.4f;
-            final int red = Math.min(255, (int) (channels[0] / 3f * boost));
-            final int green = Math.min(255, (int) (channels[1] / 3f * boost));
-            final int blue = Math.min(255, (int) (channels[2] / 3f * boost));
-            graphics.fill(x0 + 1, y0 + 1, Math.min(x0 + fillWidth, x0 + width - 1), y0 + height - 1, 0xFF000000 | (red << 16) | (green << 8) | blue);
-        }
-
-        final int thumbX = x0 + Math.max(0, Math.min(width - 3, fillWidth - 1));
-        graphics.fill(thumbX, y0, thumbX + 3, y0 + height, accent);
-
-        if (activeAnimation > 0.05f) {
-            final int glowAlpha = (int) (0x50 * activeAnimation);
-            final int glow = (glowAlpha << 24) | (channels[0] << 16) | (channels[1] << 8) | channels[2];
-            graphics.fill(thumbX - 1, y0 + 1, thumbX, y0 + height - 1, glow);
-            graphics.fill(thumbX + 3, y0 + 1, thumbX + 4, y0 + height - 1, glow);
-        }
-
-        final String text = integerMode ? String.valueOf((long) getValueRaw()) : String.format("%.3f", getValueRaw());
-        graphics.drawString(client.font, text, x0 + (width - client.font.width(text)) / 2, y0 + (height - client.font.lineHeight) / 2 + 1, 0xFFD0D0D0, false);
     }
 
-    @Override
     protected void updateWidgetNarration(NarrationElementOutput output) {
-        ;;
     }
-
 }

@@ -3,7 +3,7 @@ package dev.xylonity.tooltipoverhaul.client.screen.config;
 import dev.xylonity.tooltipoverhaul.config.TooltipsConfig;
 import dev.xylonity.tooltipoverhaul.config.parser.ConfigColorParser;
 import dev.xylonity.tooltipoverhaul.config.wrapper.ConfigEntry;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
@@ -158,7 +158,7 @@ final class ConfigEntryRow extends ConfigFormEntry {
     }
 
     @Override
-    protected void renderAccessories(GuiGraphics graphics, int mouseX, int mouseY, int widgetX, int widgetY, int alpha, float textFade, float entrance, float hover) {
+    protected void renderAccessories(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int widgetX, int widgetY, int alpha, float textFade, float entrance, float hover) {
         swatchHits.clear();
 
         swatchHovered = false;

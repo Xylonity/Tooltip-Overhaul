@@ -3,14 +3,14 @@ package dev.xylonity.tooltipoverhaul.client.style.overlay;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.xylonity.tooltipoverhaul.TooltipOverhaul;
 import dev.xylonity.tooltipoverhaul.client.layer.LayerDepth;
 import dev.xylonity.tooltipoverhaul.client.layer.impl.OverlayLayer;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
 import dev.xylonity.tooltipoverhaul.client.util.RenderUtils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.IoSupplier;
 import net.minecraft.server.packs.resources.Resource;
@@ -26,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class DefaultOverlay implements OverlayLayer {
 
-    private static final Map<ResourceLocation, OverlayTexture> TEXTURES = new ConcurrentHashMap<>();
+    private static final Map<Identifier, OverlayTexture> TEXTURES = new ConcurrentHashMap<>();
 
     private final LayerDepth depth;
     private final boolean maskedByText;
@@ -56,7 +56,7 @@ public class DefaultOverlay implements OverlayLayer {
             return;
         }
 
-        final ResourceLocation textureLocation = TooltipOverhaul.rawPathOf(rawTexturePath);
+        final Identifier textureLocation = TooltipOverhaul.rawPathOf(rawTexturePath);
         final OverlayTexture textureMetadata = textureOf(textureLocation);
         final OverlaySettings settings = textureMetadata.settings();
         final OverlaySettings.Sheet sheet = textureMetadata.sheet();
@@ -84,13 +84,7 @@ public class DefaultOverlay implements OverlayLayer {
         final int middleV = frameOffset + rows[0];
         final int bottomV = frameOffset + rows[0] + rows[1];
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-
-        if (maskedByText) {
-            context.flush();
-            RenderSystem.enableDepthTest();
-        }
+        // GUI elements are drawn in submission order now, so a back overlay is already covered by the text layers that follow it
 
         // LEFT
         blit(context, textureLocation, textureMetadata, leftX, centerY, 0, middleV, columns[0], rows[1]);
@@ -115,18 +109,16 @@ public class DefaultOverlay implements OverlayLayer {
 
         // BOTTOM
         blit(context, textureLocation, textureMetadata, centerX, bottomY, centerU, bottomV, columns[1], rows[2]);
-
-        RenderSystem.disableBlend();
     }
 
-    private static void blit(TooltipContext context, ResourceLocation texture, OverlayTexture metadata, int x, int y, int u, int v, int width, int height) {
+    private static void blit(TooltipContext context, Identifier texture, OverlayTexture metadata, int x, int y, int u, int v, int width, int height) {
         if (width > 0 && height > 0) {
-            context.getGraphics().blit(texture, x, y, u, v, width, height, metadata.width(), metadata.height());
+            context.getGraphics().blit(RenderPipelines.GUI_TEXTURED, texture, x, y, u, v, width, height, metadata.width(), metadata.height());
         }
 
     }
 
-    public static OverlayTexture textureOf(ResourceLocation texture) {
+    public static OverlayTexture textureOf(Identifier texture) {
         return TEXTURES.computeIfAbsent(texture, DefaultOverlay::readTexture);
     }
 
@@ -134,7 +126,7 @@ public class DefaultOverlay implements OverlayLayer {
         TEXTURES.clear();
     }
 
-    private static OverlayTexture readTexture(ResourceLocation texture) {
+    private static OverlayTexture readTexture(Identifier texture) {
         final int fallback = 132;
         try {
             final Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(texture);
@@ -157,7 +149,7 @@ public class DefaultOverlay implements OverlayLayer {
     /**
      * Reads the .png.mcmeta from the same pack as the texture (like vanilla does)
      */
-    private static OverlaySettings readSettings(ResourceLocation texture, Resource resource) {
+    private static OverlaySettings readSettings(Identifier texture, Resource resource) {
         final IoSupplier<InputStream> metadata = resource.source().getResource(PackType.CLIENT_RESOURCES, texture.withSuffix(".mcmeta"));
         if (metadata == null) {
             return OverlaySettings.DEFAULT;

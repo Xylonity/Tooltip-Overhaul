@@ -79,7 +79,7 @@ public final class TooltipFrameStack {
         for (ClientTooltipComponent component : components) {
             if (component instanceof ClientTextTooltip text) {
                 final StringBuilder builder = new StringBuilder();
-                ((ClientTextTooltipAccessor) text).getText().accept((index, style, codePoint) -> {
+                ((ClientTextTooltipAccessor) text).tooltipoverhaul$getText().accept((index, style, codePoint) -> {
                     builder.appendCodePoint(codePoint);
                     return true;
                 });

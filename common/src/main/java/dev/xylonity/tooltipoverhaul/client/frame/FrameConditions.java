@@ -16,7 +16,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -35,7 +35,7 @@ public record FrameConditions(
         Boolean enchanted,
         Boolean hasCustomName,
         String customName,
-        List<ResourceLocation> enchantments,
+        List<Identifier> enchantments,
         List<NbtRule> nbt
 ) {
 
@@ -49,14 +49,14 @@ public record FrameConditions(
             throw new JsonParseException("durabilityMin exceeds durabilityMax");
         }
 
-        final List<ResourceLocation> enchantments = new ArrayList<>();
+        final List<Identifier> enchantments = new ArrayList<>();
         if (entry.has("enchantments")) {
             if (!entry.get("enchantments").isJsonArray()) {
                 throw new JsonParseException("enchantments must be an array of IDs");
             }
 
             for (final JsonElement value : entry.getAsJsonArray("enchantments")) {
-                final ResourceLocation id = value.isJsonPrimitive() ? ResourceLocation.tryParse(value.getAsString()) : null;
+                final Identifier id = value.isJsonPrimitive() ? Identifier.tryParse(value.getAsString()) : null;
                 if (id == null) {
                     throw new JsonParseException("Invalid enchantment ID: " + value);
                 }
@@ -153,7 +153,7 @@ public record FrameConditions(
             return false;
         }
 
-        for (final ResourceLocation id : enchantments) {
+        for (final Identifier id : enchantments) {
             boolean present = false;
             for (final Holder<Enchantment> holder : actual.keySet()) {
                 present |= holder.is(id);
@@ -318,12 +318,12 @@ public record FrameConditions(
             if (found instanceof NumericTag numeric) {
                 final Double expected = number(value);
                 if (expected != null) {
-                    return Math.abs(numeric.getAsDouble() - expected) < 1e-6;
+                    return Math.abs(numeric.doubleValue() - expected) < 1e-6;
                 }
 
             }
 
-            return found.getAsString().equals(value);
+            return found.asString().orElseGet(found::toString).equals(value);
         }
 
         @Nullable

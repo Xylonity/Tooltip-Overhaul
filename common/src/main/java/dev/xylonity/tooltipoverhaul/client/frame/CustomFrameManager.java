@@ -4,7 +4,7 @@ import dev.xylonity.tooltipoverhaul.TooltipOverhaul;
 import dev.xylonity.tooltipoverhaul.client.style.overlay.DefaultOverlay;
 import dev.xylonity.tooltipoverhaul.client.util.ColorExtractor;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.item.ItemStack;
 
@@ -17,7 +17,7 @@ import java.util.Optional;
  */
 public class CustomFrameManager {
 
-    private static final Map<ResourceLocation, CustomFrameData> customFrames = new LinkedHashMap<>();
+    private static final Map<Identifier, CustomFrameData> customFrames = new LinkedHashMap<>();
 
     private static boolean INIT = false;
 

@@ -4,7 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import dev.xylonity.tooltipoverhaul.TooltipOverhaul;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 
@@ -20,7 +20,7 @@ public class CustomFrameLoader {
 
     private static final String CONFIG_PATH = "custom_frames.json";
     private static final String CONFIG_SUBDIR = "tooltipoverhaul";
-    public static final ResourceLocation DEFAULT_SOURCE = ResourceLocation.fromNamespaceAndPath(TooltipOverhaul.MOD_ID, CONFIG_SUBDIR + "/" + CONFIG_PATH);
+    public static final Identifier DEFAULT_SOURCE = Identifier.fromNamespaceAndPath(TooltipOverhaul.MOD_ID, CONFIG_SUBDIR + "/" + CONFIG_PATH);
 
     private static final Gson GSON = new GsonBuilder()
             .registerTypeAdapter(CustomFrameData.class, new CustomFrameDataDeserializer())
@@ -43,7 +43,7 @@ public class CustomFrameLoader {
     /**
      * Preserves the relative resource path so multiple documents from one mod cannot collide
      */
-    public static Path getOverrideFile(Path configDir, ResourceLocation source) {
+    public static Path getOverrideFile(Path configDir, Identifier source) {
         final String prefix = CONFIG_SUBDIR + "/";
         if (!source.getPath().startsWith(prefix) || !source.getPath().endsWith(CONFIG_PATH)) {
             throw new IllegalArgumentException("Not a custom frames resource: " + source);
@@ -72,8 +72,8 @@ public class CustomFrameLoader {
     public static List<CustomFrameSource> discoverSources(ResourceManager resources, Path configDir) {
         final List<CustomFrameSource> sources = new ArrayList<>();
         sources.add(new CustomFrameSource(DEFAULT_SOURCE, getUserConfigFile(configDir), resources.getResource(DEFAULT_SOURCE).orElse(null), true));
-        final TreeMap<ResourceLocation, Resource> found = new TreeMap<>(resources.listResources(CONFIG_SUBDIR, id -> id.getPath().endsWith(CONFIG_PATH)));
-        for (final Map.Entry<ResourceLocation, Resource> entry : found.entrySet()) {
+        final TreeMap<Identifier, Resource> found = new TreeMap<>(resources.listResources(CONFIG_SUBDIR, id -> id.getPath().endsWith(CONFIG_PATH)));
+        for (final Map.Entry<Identifier, Resource> entry : found.entrySet()) {
             if (entry.getKey().equals(DEFAULT_SOURCE)) {
                 continue;
             }
@@ -91,15 +91,15 @@ public class CustomFrameLoader {
         return List.copyOf(sources);
     }
 
-    public static Map<ResourceLocation, CustomFrameData> loadCustomFrames(ResourceManager resources, Path configDir) {
+    public static Map<Identifier, CustomFrameData> loadCustomFrames(ResourceManager resources, Path configDir) {
         return loadSources(discoverSources(resources, configDir));
     }
 
     /**
      * Replacements retain the original source precedence and never loads alongside the original
      */
-    static Map<ResourceLocation, CustomFrameData> loadSources(List<CustomFrameSource> sources) {
-        final Map<ResourceLocation, CustomFrameData> frames = new LinkedHashMap<>();
+    static Map<Identifier, CustomFrameData> loadSources(List<CustomFrameSource> sources) {
+        final Map<Identifier, CustomFrameData> frames = new LinkedHashMap<>();
         for (CustomFrameSource source : sources) {
             try {
                 try {
@@ -117,7 +117,7 @@ public class CustomFrameLoader {
                     }
 
                     for (final CustomFrameData frame : config.getCustomFrames()) {
-                        frames.put(ResourceLocation.fromNamespaceAndPath(source.location().getNamespace(), "rule/" + frames.size()), frame);
+                        frames.put(Identifier.fromNamespaceAndPath(source.location().getNamespace(), "rule/" + frames.size()), frame);
                     }
 
                 }

@@ -34,13 +34,13 @@ public interface DividerLineLayer extends ITooltipLayer {
 
             }
             else {
-                final int titleHeight = context.getComponents().get(0).getHeight();
+                final int titleHeight = context.getComponents().get(0).getHeight(context.getFont());
                 y += titleHeight;
 
                 // If there is a rating text present, adds its height
                 if (hasRating) {
                     final Component rating = TextUtils.getRatingText(context);
-                    y += ClientTooltipComponent.create(rating.getVisualOrderText()).getHeight();
+                    y += ClientTooltipComponent.create(rating.getVisualOrderText()).getHeight(context.getFont());
                 }
 
                 y += Constants.getDividerLineTopPadding(context);

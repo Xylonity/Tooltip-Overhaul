@@ -2,7 +2,7 @@ package dev.xylonity.tooltipoverhaul.client.style.icon.background;
 
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
 import dev.xylonity.tooltipoverhaul.config.TooltipsConfig;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 final class IconBorder {
 
@@ -19,7 +19,7 @@ final class IconBorder {
         return context.getFrameData() == null ? TooltipsConfig.ICON_BORDER_STYLE : context.getFrameData().getIconBorderStyle();
     }
 
-    static void render(GuiGraphics graphics, int left, int top, int right, int bottom, int color, String style) {
+    static void render(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, int color, String style) {
         final int corner = "style_2".equals(style) ? 1 : 0;
 
         // Top border

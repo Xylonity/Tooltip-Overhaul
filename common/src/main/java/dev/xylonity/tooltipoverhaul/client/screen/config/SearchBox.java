@@ -1,8 +1,9 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 
@@ -29,18 +30,21 @@ final class SearchBox extends EditBox {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        final double mouseX = event.x();
+        final double mouseY = event.y();
+        final int button = event.button();
         if (button == 0 && !getValue().isEmpty() && mouseX >= getX() + getWidth() - 12 && mouseX < getX() + getWidth() && mouseY >= getY() && mouseY < getY() + getHeight()) {
             setValue("");
             playClickSound();
             return true;
         }
 
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         final int x0 = getX();
         final int y0 = getY();
         final int width = getWidth();
@@ -60,17 +64,17 @@ final class SearchBox extends EditBox {
         final Minecraft client = Minecraft.getInstance();
         if (!getValue().isEmpty()) {
             final boolean clearHovered = mouseX >= x1 - 12 && mouseX < x1 && mouseY >= y0 && mouseY < y1;
-            graphics.drawString(client.font, "\u00d7", x1 - 9, y0 + (height - client.font.lineHeight) / 2 + 1, clearHovered ? accent : 0xFF666666, false);
+            graphics.text(client.font, "\u00d7", x1 - 9, y0 + (height - client.font.lineHeight) / 2 + 1, clearHovered ? accent : 0xFF666666, false);
         }
 
         final int textPaddingX = 20;
         final int offsetY = (height - client.font.lineHeight) / 2 + 1;
-        graphics.pose().pushPose();
+        graphics.pose().pushMatrix();
 
-        graphics.pose().translate(textPaddingX, offsetY, 0);
-        super.renderWidget(graphics, mouseX - textPaddingX, mouseY - offsetY, partialTick);
+        graphics.pose().translate(textPaddingX, offsetY);
+        super.extractWidgetRenderState(graphics, mouseX - textPaddingX, mouseY - offsetY, partialTick);
 
-        graphics.pose().popPose();
+        graphics.pose().popMatrix();
     }
 
 }

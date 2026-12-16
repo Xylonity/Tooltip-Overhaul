@@ -78,6 +78,7 @@
   "tooltipoverhaul.rare_rarity": "Rare",
   "tooltipoverhaul.epic_rarity": "Epic",
   "tooltipoverhaul.binds.category": "Tooltip Overhaul",
+  "key.category.tooltipoverhaul.binds": "Tooltip Overhaul",
   "tooltipoverhaul.binds.compare_bind": "Toggle equipment comparison",
   "tooltipoverhaul.binds.open_config": "Open mod configuration",
   "tooltipoverhaul.equipped_badge_text": "Equipped",

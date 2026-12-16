@@ -4,7 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.xylonity.tooltipoverhaul.client.frame.CustomFrameLoader;
 import dev.xylonity.tooltipoverhaul.client.style.vignette.parser.VignetteEntry;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import dev.xylonity.tooltipoverhaul.config.parser.ConfigColorParser;
@@ -238,7 +238,7 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
     }
 
     @Override
-    protected void renderEntryLeading(GuiGraphics graphics, int index, int x, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
+    protected void renderEntryLeading(GuiGraphicsExtractor graphics, int index, int x, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
         final int color = entries.get(index).color();
         graphics.fill(x + 1, y + (rowHeight - 10) / 2, x + 11, y + (rowHeight - 10) / 2 + 10, (alpha << 24) | (color & 0x00FFFFFF));
     }

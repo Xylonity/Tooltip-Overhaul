@@ -4,7 +4,7 @@ import dev.xylonity.tooltipoverhaul.client.layer.impl.BackgroundLayer;
 import dev.xylonity.tooltipoverhaul.client.layout.TooltipLayout;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
 import dev.xylonity.tooltipoverhaul.client.util.ColorUtils;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.phys.Vec2;
 
 public class CompactFooter implements BackgroundLayer {
@@ -16,7 +16,7 @@ public class CompactFooter implements BackgroundLayer {
             return;
         }
 
-        final GuiGraphics graphics = context.getGraphics();
+        final GuiGraphicsExtractor graphics = context.getGraphics();
         final int x = (int) position.x;
         final int bottom = (int) (position.y + context.getTooltipSize().y);
         final int right = (int) (position.x + context.getTooltipSize().x);

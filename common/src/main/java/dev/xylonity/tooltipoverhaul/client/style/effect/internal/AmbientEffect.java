@@ -1,121 +1,68 @@
 package dev.xylonity.tooltipoverhaul.client.style.effect.internal;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import dev.xylonity.tooltipoverhaul.client.layer.impl.EffectLayer;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
-import net.minecraft.client.renderer.GameRenderer;
+import dev.xylonity.tooltipoverhaul.client.render.gui.GuiMesh;
 import net.minecraft.world.phys.Vec2;
 
-/**
- * Shared setup for every effect, which owns the render state so the effects themselves only ever have to write down geometry
- */
 public abstract class AmbientEffect implements EffectLayer {
-
     @Override
     public final void render(TooltipContext context, Vec2 position) {
-        final Vec2 size = context.getTooltipSize();
-        if (size == null || size.x <= 0 || size.y <= 0) {
-            return;
-        }
+        Vec2 size = context.getTooltipSize();
+        if (size != null && !(size.x <= 0.0F) && !(size.y <= 0.0F)) {
+            boolean clipped = this.clipToTooltip();
+            EffectClip clip = clipped ? new EffectClip(context, position) : null;
+            float left = position.x - 4.0F;
+            float top = position.y - 3.0F;
+            float width = size.x + 7.0F;
+            float height = size.y + 6.0F;
+            if (clipped) {
+                left = clip.left();
+                top = clip.top();
+                width = clip.width();
+                height = clip.height();
+            }
 
-        // Finishing buffered gui layers before switching their blend mode
-        context.flush();
-
-        final boolean clipped = clipToTooltip();
-        final EffectClip clip = clipped ? new EffectClip(context, position) : null;
-
-        float left = position.x - 4;
-        float top = position.y - 3;
-        float width = size.x + 7;
-        float height = size.y + 6;
-        if (clipped) {
-            left = clip.left();
-            top = clip.top();
-            width = clip.width();
-            height = clip.height();
-        }
-
-        RenderSystem.enableBlend();
-        RenderSystem.disableDepthTest();
-        RenderSystem.depthMask(false);
-        RenderSystem.disableCull();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-
-        final Tesselator tesselator = Tesselator.getInstance();
-        try {
-            final double time = EffectRuntime.seconds(context);
-            final boolean gpuField = field() != null && clip != null && EffectFieldRenderer.available();
+            double time = EffectRuntime.seconds(context);
+            boolean gpuField = this.field() != null && clip != null && EffectFieldRenderer.available();
             if (gpuField) {
-                EffectFieldRenderer.draw(field(), context, clip, time, interiorVisibility());
-                RenderSystem.setShader(GameRenderer::getPositionColorShader);
+                EffectFieldRenderer.draw(this.field(), context, clip, time, this.interiorVisibility());
             }
 
-            if (hasMaterial()) {
-                RenderSystem.defaultBlendFunc();
-
-                final BufferBuilder material = tesselator.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-                try {
-                    drawMaterial(new EffectCanvas(material, context.getPose().last().pose(), left, top, width, height, time, 1, clipped));
-                }
-                finally {
-                    submit(clip, material.build());
-                }
-
+            if (this.hasMaterial()) {
+                GuiMesh material = GuiMesh.begin(context.getGraphics(), Mode.TRIANGLES, GuiMesh.Blend.TRANSLUCENT);
+                this.drawMaterial(new EffectCanvas(material, left, top, width, height, time, 1.0F, clipped));
+                submit(clip, material);
             }
 
-            RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-            final BufferBuilder buffer = tesselator.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-            try {
-                final EffectCanvas canvas = new EffectCanvas(buffer, context.getPose().last().pose(), left, top, width, height, time, interiorVisibility(), clipped);
-                if (gpuField) {
-                    drawAfterField(canvas);
-                }
-                else {
-                    draw(canvas);
-                }
-
-            }
-            finally {
-                submit(clip, buffer.build());
+            GuiMesh mesh = GuiMesh.begin(context.getGraphics(), Mode.TRIANGLES, GuiMesh.Blend.ADDITIVE);
+            EffectCanvas canvas = new EffectCanvas(mesh, left, top, width, height, time, this.interiorVisibility(), clipped);
+            if (gpuField) {
+                this.drawAfterField(canvas);
+            } else {
+                this.draw(canvas);
             }
 
+            submit(clip, mesh);
         }
-        finally {
-            RenderSystem.depthMask(true);
-            RenderSystem.enableDepthTest();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.disableBlend();
-            RenderSystem.enableCull();
-
-        }
-
     }
 
-    private static void submit(EffectClip clip, MeshData mesh) {
+    private static void submit(EffectClip clip, GuiMesh mesh) {
         if (clip != null) {
             clip.draw(mesh);
+        } else {
+            mesh.submit();
         }
-        else if (mesh != null) {
-            BufferUploader.drawWithShader(mesh);
-        }
-
     }
 
-    protected abstract void draw(EffectCanvas canvas);
+    protected abstract void draw(EffectCanvas var1);
 
     protected EffectField field() {
         return null;
     }
 
     protected void drawAfterField(EffectCanvas canvas) {
-        ;;
     }
 
     protected boolean clipToTooltip() {
@@ -127,14 +74,9 @@ public abstract class AmbientEffect implements EffectLayer {
     }
 
     protected void drawMaterial(EffectCanvas canvas) {
-        ;;
     }
 
-    /**
-     * Transparency when the effect is within the tooltip margins, so it doesn't interfere with text reading
-     */
     protected float interiorVisibility() {
-        return 0.18f;
+        return 0.18F;
     }
-
 }

@@ -9,6 +9,6 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface AbstractContainerScreenMixin {
 
     @Accessor("hoveredSlot")
-    Slot getHoveredSlot();
+    Slot tooltipoverhaul$getHoveredSlot();
 
 }

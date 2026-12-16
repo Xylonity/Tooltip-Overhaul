@@ -1,6 +1,5 @@
 package dev.xylonity.tooltipoverhaul.client.style.icon.background;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.xylonity.tooltipoverhaul.client.layer.impl.IconBackgroundLayer;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipRenderer;
@@ -25,8 +24,6 @@ public class GlowingIconBackground implements IconBackgroundLayer {
         final int x1 = slotSizeX;
         final int y1 = slotSizeY;
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
 
         final int glowIntensity = (int) (100 + 50 * Math.sin(TooltipRenderer.COUNTER * 1.5));
 

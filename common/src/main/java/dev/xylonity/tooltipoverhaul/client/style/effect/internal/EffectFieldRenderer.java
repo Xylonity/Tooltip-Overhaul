@@ -1,141 +1,235 @@
 package dev.xylonity.tooltipoverhaul.client.style.effect.internal;
 
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.buffers.Std140Builder;
+import com.mojang.blaze3d.buffers.Std140SizeCalculator;
+import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.shaders.BlendMode;
-import com.mojang.blaze3d.vertex.*;
+import com.mojang.blaze3d.systems.RenderSystem.AutoStorageIndexBuffer;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import dev.xylonity.tooltipoverhaul.TooltipOverhaul;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
-import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.resources.ResourceLocation;
-import org.joml.Matrix4f;
-
+import dev.xylonity.tooltipoverhaul.client.render.gui.OffscreenRenderer;
+import dev.xylonity.tooltipoverhaul.client.render.gui.TooltipPipelines;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
-
-import static dev.xylonity.tooltipoverhaul.client.style.effect.internal.EffectParameter.*;
+import java.util.OptionalInt;
+import java.util.Map.Entry;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
 
 public final class EffectFieldRenderer {
-
-    public static final ResourceLocation SHADER_ID = ResourceLocation.fromNamespaceAndPath(TooltipOverhaul.MOD_ID, "effect_field");
     private static final int MAX_MESHES = 8;
-    private static final Map<EffectField.Grid, VertexBuffer> MESHES = new LinkedHashMap<>(16, 0.75f, true);
-    private static ShaderInstance shader;
-
-    private static final BlendMode OPAQUE_BLEND = new BlendMode();
-
-    private static final int[][] COLORS = {
-            {0xFF77BBB5, 0xFFA69BD3, 0xFFD5B596, 0xFF7F88A9, 0xFF77BBB5},
-            {0xFF70CFC6, 0xFF9390DF, 0xFFE6BC8B, 0xFF70CFC6, 0xFF70CFC6},
-            {0xFF6CDFB8, 0xFF947ADC, 0xFFB1EAD5, 0xFF6CDFB8, 0xFF6CDFB8},
-            {0xFF5ABBB5, 0xFF879CDB, 0xFFD9A6BF, 0xFFE5DFC9, 0xFF5ABBB5},
-            {0xFF659DCF, 0xFFB2A5E6, 0xFFE4C49A, 0xFFD3A2C6, 0xFFD8E8F1}
+    private static final Map<EffectField.Grid, EffectFieldRenderer.Mesh> MESHES = new LinkedHashMap<>(16, 0.75F, true);
+    private static final int UBO_SIZE = new Std140SizeCalculator()
+        .putVec4()
+        .putVec4()
+        .putVec4()
+        .putVec4()
+        .putVec4()
+        .putVec4()
+        .putVec4()
+        .putVec4()
+        .putVec4()
+        .putVec4()
+        .get();
+    private static GpuBuffer uniforms;
+    private static boolean failed = false;
+    private static final int[][] COLORS = new int[][]{
+        {-8930379, -5858349, -2771562, -8419159, -8930379},
+        {-9383994, -7106337, -1655669, -9383994, -9383994},
+        {-9642056, -7046436, -5117227, -9642056, -9642056},
+        {-10830923, -7889701, -2513217, -1712183, -10830923},
+        {-10117681, -5069338, -1784678, -2907450, -2561807}
     };
-
-    private static final int[][] CHANNELS = { {0,1,2,0,0}, {0,1,2,0,0}, {0,1,2,0,0}, {0,1,2,2,0}, {0,1,2,1,1} };
-
-    public static void setShader(ShaderInstance loaded) {
-        clearMeshes();
-        shader = loaded;
-    }
+    private static final int[][] CHANNELS = new int[][]{{0, 1, 2, 0, 0}, {0, 1, 2, 0, 0}, {0, 1, 2, 0, 0}, {0, 1, 2, 2, 0}, {0, 1, 2, 1, 1}};
 
     public static void reset() {
-        shader = null;
-        clearMeshes();
-    }
-
-    private static void clearMeshes() {
-        MESHES.values().forEach(VertexBuffer::close);
+        failed = false;
+        MESHES.values().forEach(EffectFieldRenderer.Mesh::close);
         MESHES.clear();
+        if (uniforms != null) {
+            uniforms.close();
+            uniforms = null;
+        }
     }
 
     public static boolean available() {
-        return shader != null;
+        return !failed;
     }
 
     public static void draw(EffectField field, TooltipContext context, EffectClip clip, double time, float interiorVisibility) {
-        final EffectField.Grid grid = field.grid(clip.width(), clip.height());
-        final VertexBuffer mesh = mesh(grid);
+        EffectField.Grid grid = field.grid(clip.width(), clip.height());
+        ByteBuffer parameters = parameters(field, grid, time, interiorVisibility);
+        OffscreenRenderer.draw(
+            context.getGraphics(),
+            context.getGraphics().pose(),
+            clip.left(),
+            clip.top(),
+            clip.left() + clip.width(),
+            clip.top() + clip.height(),
+            OffscreenRenderer.guiScale(),
+            TooltipPipelines.GUI_TEXTURED_ADDITIVE_PREMULTIPLIED,
+            true,
+            clip.screenRegions(context),
+            target -> {
+                try {
+                    render(grid, parameters, target);
+                } catch (Throwable var4) {
+                    failed = true;
+                    TooltipOverhaul.LOGGER.error("Couldn't draw an effect field, falling back to the regular effects", var4);
+                }
+            }
+        );
+    }
 
-        configure(shader, field, grid, time, interiorVisibility);
+    private static void render(EffectField.Grid grid, ByteBuffer parameters, OffscreenRenderer.Target target) {
+        EffectFieldRenderer.Mesh mesh = mesh(grid);
+        if (uniforms == null) {
+            uniforms = RenderSystem.getDevice().createBuffer(() -> "Tooltip Overhaul effect field", 136, UBO_SIZE);
+        }
 
-        final Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(context.getPose().last().pose()).translate(clip.left(), clip.top(), 0);
+        RenderSystem.getDevice().createCommandEncoder().writeToBuffer(uniforms.slice(), parameters);
+        Matrix4f modelView = new Matrix4f().translation(target.x0(), target.y0(), 0.0F);
+        GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
+            .writeTransform(modelView, new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
+        AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(Mode.QUADS);
+        GpuBuffer indexBuffer = indices.getBuffer(mesh.indexCount);
+        RenderPass pass = RenderSystem.getDevice()
+            .createCommandEncoder()
+            .createRenderPass(() -> "Tooltip Overhaul effect field", target.colorView(), OptionalInt.empty());
+
         try {
-            clip.draw(mesh, modelView, shader);
-        }
-        finally {
-            restoreGuiShader(GameRenderer.getPositionColorShader());
+            pass.setPipeline(TooltipPipelines.EFFECT_FIELD);
+            RenderSystem.bindDefaultUniforms(pass);
+            pass.setUniform("DynamicTransforms", transforms);
+            pass.setUniform("EffectField", uniforms);
+            pass.setVertexBuffer(0, mesh.vertices);
+            pass.setIndexBuffer(indexBuffer, indices.type());
+            pass.drawIndexed(0, 0, mesh.indexCount, 1);
+        } catch (Throwable var12) {
+            if (pass != null) {
+                try {
+                    pass.close();
+                } catch (Throwable var11) {
+                    var12.addSuppressed(var11);
+                }
+            }
+
+            throw var12;
         }
 
+        if (pass != null) {
+            pass.close();
+        }
     }
 
-    static void restoreGuiShader(ShaderInstance regular) {
-        OPAQUE_BLEND.apply();
-        regular.apply();
-        regular.clear();
+    private static ByteBuffer parameters(EffectField field, EffectField.Grid grid, double time, float interiorVisibility) {
+        ByteBuffer buffer = ByteBuffer.allocateDirect(UBO_SIZE).order(ByteOrder.nativeOrder());
+        Std140Builder builder = Std140Builder.intoBuffer(buffer);
+        builder.putVec4(field.ordinal(), (float)time, interiorVisibility, (int)EffectRuntime.value(EffectParameter.VARIATION));
+        builder.putVec4(grid.width(), grid.height(), 0.0F, 0.0F);
+        builder.putVec4(grid.scale(), EffectRuntime.value(EffectParameter.FIELD_SCALE), grid.pixelSize(), 0.0F);
+        builder.putVec4(
+            EffectRuntime.value(EffectParameter.DISTORTION),
+            EffectRuntime.value(EffectParameter.SHARPNESS),
+            EffectRuntime.value(EffectParameter.CURTAIN_HEIGHT),
+            EffectRuntime.intensity()
+        );
+        builder.putVec4(EffectCanvas.patternPhase(80), EffectCanvas.patternPhase(81), EffectCanvas.patternPhase(82), 0.0F);
+
+        for (int i = 0; i < 5; i++) {
+            int color = EffectRuntime.color(CHANNELS[field.ordinal()][i], COLORS[field.ordinal()][i]);
+            builder.putVec4(color >>> 16 & 0xFF, color >>> 8 & 0xFF, color & 0xFF, 0.0F);
+        }
+
+        buffer.rewind();
+        return buffer;
     }
 
-    static VertexBuffer mesh(EffectField.Grid grid) {
-        VertexBuffer mesh = MESHES.get(grid);
+    private static EffectFieldRenderer.Mesh mesh(EffectField.Grid grid) {
+        EffectFieldRenderer.Mesh mesh = MESHES.get(grid);
         if (mesh == null) {
             mesh = createMesh(grid);
             MESHES.put(grid, mesh);
-            if (MESHES.size() > MAX_MESHES) {
-                final Iterator<Map.Entry<EffectField.Grid, VertexBuffer>> oldest = MESHES.entrySet().iterator();
+            if (MESHES.size() > 8) {
+                Iterator<Entry<EffectField.Grid, EffectFieldRenderer.Mesh>> oldest = MESHES.entrySet().iterator();
                 oldest.next().getValue().close();
                 oldest.remove();
             }
-
         }
 
         return mesh;
     }
 
-    static void configure(ShaderInstance shader, EffectField field, EffectField.Grid grid, double time, float interiorVisibility) {
-        shader.safeGetUniform("FieldKind").set(field.ordinal());
-        shader.safeGetUniform("FieldTime").set((float) time);
-        shader.safeGetUniform("CanvasSize").set(grid.width(), grid.height());
-        shader.safeGetUniform("FieldScale").set(grid.scale(), EffectRuntime.value(FIELD_SCALE), grid.pixelSize());
-        shader.safeGetUniform("FieldControls").set(EffectRuntime.value(DISTORTION), EffectRuntime.value(SHARPNESS), EffectRuntime.value(CURTAIN_HEIGHT), EffectRuntime.intensity());
-        shader.safeGetUniform("InteriorVisibility").set(interiorVisibility);
-        shader.safeGetUniform("Variation").set((int) EffectRuntime.value(VARIATION));
-        shader.safeGetUniform("PatternPhase").set(EffectCanvas.patternPhase(80), EffectCanvas.patternPhase(81), EffectCanvas.patternPhase(82));
-        for (int i = 0; i < 5; i++) {
-            final int color = EffectRuntime.color(CHANNELS[field.ordinal()][i], COLORS[field.ordinal()][i]);
-            shader.safeGetUniform("Palette" + i).set((float) ((color >>> 16) & 255), (float) ((color >>> 8) & 255), (float) (color & 255));
-        }
+    private static EffectFieldRenderer.Mesh createMesh(EffectField.Grid grid) {
+        int quads = grid.rows() * grid.columns();
+        ByteBufferBuilder bytes = new ByteBufferBuilder(Math.max(256, quads * 4 * DefaultVertexFormat.POSITION.getVertexSize()));
 
-    }
+        EffectFieldRenderer.Mesh var16;
+        try {
+            BufferBuilder builder = new BufferBuilder(bytes, Mode.QUADS, DefaultVertexFormat.POSITION);
 
-    private static VertexBuffer createMesh(EffectField.Grid grid) {
-        final BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
-        for (int row = 0; row < grid.rows(); row++) {
-            final float y0 = grid.y(row), y1 = grid.y(row + 1);
-            for (int column = 0; column < grid.columns(); column++) {
-                final float x0 = grid.x(column), x1 = grid.x(column + 1);
-                builder.addVertex(x0, y0, 0);
-                builder.addVertex(x1, y0, 0);
-                builder.addVertex(x1, y1, 0);
-                builder.addVertex(x0, y1, 0);
+            for (int row = 0; row < grid.rows(); row++) {
+                float y0 = grid.y(row);
+                float y1 = grid.y(row + 1);
+
+                for (int column = 0; column < grid.columns(); column++) {
+                    float x0 = grid.x(column);
+                    float x1 = grid.x(column + 1);
+                    builder.addVertex(x0, y0, 0.0F);
+                    builder.addVertex(x1, y0, 0.0F);
+                    builder.addVertex(x1, y1, 0.0F);
+                    builder.addVertex(x0, y1, 0.0F);
+                }
             }
 
+            MeshData data = builder.buildOrThrow();
+
+            try {
+                GpuBuffer vertices = RenderSystem.getDevice().createBuffer(() -> "Tooltip Overhaul effect field mesh", 32, data.vertexBuffer());
+                var16 = new EffectFieldRenderer.Mesh(vertices, data.drawState().indexCount());
+            } catch (Throwable var12) {
+                if (data != null) {
+                    try {
+                        data.close();
+                    } catch (Throwable var11) {
+                        var12.addSuppressed(var11);
+                    }
+                }
+
+                throw var12;
+            }
+
+            if (data != null) {
+                data.close();
+            }
+        } catch (Throwable var13) {
+            try {
+                bytes.close();
+            } catch (Throwable var10) {
+                var13.addSuppressed(var10);
+            }
+
+            throw var13;
         }
 
-        final VertexBuffer mesh = new VertexBuffer(VertexBuffer.Usage.STATIC);
-        try {
-            mesh.bind();
-            mesh.upload(builder.buildOrThrow());
-            return mesh;
-        }
-        catch (final RuntimeException failure) {
-            mesh.close();
-            throw failure;
-        }
-        finally {
-            VertexBuffer.unbind();
-        }
-
+        bytes.close();
+        return var16;
     }
 
+    private record Mesh(GpuBuffer vertices, int indexCount) {
+        void close() {
+            this.vertices.close();
+        }
+    }
 }

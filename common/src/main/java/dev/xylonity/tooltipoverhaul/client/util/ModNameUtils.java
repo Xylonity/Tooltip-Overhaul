@@ -78,7 +78,7 @@ public final class ModNameUtils {
         }
 
         final StringBuilder stringBuilder = new StringBuilder();
-        ((ClientTextTooltipAccessor) text).getText().accept((index, style, codePoint) -> {
+        ((ClientTextTooltipAccessor) text).tooltipoverhaul$getText().accept((index, style, codePoint) -> {
             stringBuilder.appendCodePoint(codePoint);
             return true;
         });

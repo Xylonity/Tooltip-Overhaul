@@ -1,6 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.style.preview;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.Locale;
 import java.util.function.IntUnaryOperator;
@@ -83,7 +83,7 @@ public final class PreviewPanelDecorations {
         return Math.max(0, size - distance);
     }
 
-    public static void renderSides(GuiGraphics graphics, int left, int top, int right, int bottom, SideTriangles style, int trim, IntUnaryOperator colorAtRow) {
+    public static void renderSides(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, SideTriangles style, int trim, IntUnaryOperator colorAtRow) {
         final int height = bottom - top;
         final int sideTrim = Math.max(1, trim);
         for (int row = sideTrim; row < height - sideTrim; row++) {

@@ -39,10 +39,10 @@ public class TooltipSizeCalculator {
 
         // Computes approximated width and height using the component amount
         int width = components.get(0).getWidth(font) + paddingX * 2 + iconOffset;
-        int height = components.get(0).getHeight() + paddingY * 2;
+        int height = components.get(0).getHeight(context.getFont()) + paddingY * 2;
         for (int i = 0; i < components.size(); i++) {
             if (i > 0) {
-                height += components.get(i).getHeight();
+                height += components.get(i).getHeight(context.getFont());
                 width = Math.max(width, components.get(i).getWidth(font) + paddingX * 2);
             }
 
@@ -54,14 +54,14 @@ public class TooltipSizeCalculator {
             width = Math.max(width, font.width(rating) + paddingX * 2 + iconOffset);
 
             if (!hasIcon) {
-                height += ClientTooltipComponent.create(rating.getVisualOrderText()).getHeight();
+                height += ClientTooltipComponent.create(rating.getVisualOrderText()).getHeight(context.getFont());
             }
 
         }
 
         // If the tooltip has an icon active, the header already holds the title and rating so the title height comes out
         if (hasIcon) {
-            height += TooltipLayout.headerHeight(context) - components.get(0).getHeight();
+            height += TooltipLayout.headerHeight(context) - components.get(0).getHeight(context.getFont());
             width = Math.max(width, Constants.getIconSize(context) + paddingX * 2);
         }
 
@@ -87,7 +87,7 @@ public class TooltipSizeCalculator {
         int bodyHeight = 0;
         for (int i = 1; i < components.size(); i++) {
             bodyWidth = Math.max(bodyWidth, components.get(i).getWidth(font));
-            bodyHeight += components.get(i).getHeight();
+            bodyHeight += components.get(i).getHeight(context.getFont());
         }
 
         int width = Math.max(components.get(0).getWidth(font) + TooltipLayout.titleInset(context), bodyWidth) + padding;

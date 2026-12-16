@@ -81,7 +81,7 @@ public final class TooltipLayout {
     }
 
     public static int ratingHeight(TooltipContext context) {
-        return RenderUtils.hasRating(context) ? ClientTooltipComponent.create(TextUtils.getRatingText(context).getVisualOrderText()).getHeight() : 0;
+        return RenderUtils.hasRating(context) ? ClientTooltipComponent.create(TextUtils.getRatingText(context).getVisualOrderText()).getHeight(context.getFont()) : 0;
     }
 
     public static int footerHeight(TooltipContext context) {
@@ -128,15 +128,15 @@ public final class TooltipLayout {
 
     public static int headerHeight(TooltipContext context) {
         if (context.getLayoutStyle() == Style.COMPACT) {
-            return Math.max(context.hasIcon() ? Constants.getIconSize(context) : 0, context.getComponents().get(0).getHeight());
+            return Math.max(context.hasIcon() ? Constants.getIconSize(context) : 0, context.getComponents().get(0).getHeight(context.getFont()));
         }
 
         if (!context.hasIcon() || context.getLayoutStyle() == Style.FLOATING) {
-            return context.getComponents().get(0).getHeight() + ratingHeight(context);
+            return context.getComponents().get(0).getHeight(context.getFont()) + ratingHeight(context);
         }
 
         // Small icons can end up shorter than the title and rating so the header grows and the icon gets centered in it
-        return Math.max(Constants.getIconSize(context), context.getComponents().get(0).getHeight() + ratingHeight(context));
+        return Math.max(Constants.getIconSize(context), context.getComponents().get(0).getHeight(context.getFont()) + ratingHeight(context));
     }
 
 }

@@ -1,9 +1,9 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
 import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -38,7 +38,7 @@ class FlatButton extends Button {
     }
 
     @Override
-    public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         final float entrance = AnimationUtils.easeOutCubic(Mth.clamp((Util.getMillis() - createdAt - entranceDelay) / 180f, 0f, 1f));
         entranceAlpha = (int) (0xFF * entrance);
         if (entranceAlpha < 0x10) {
@@ -66,7 +66,7 @@ class FlatButton extends Button {
 
         final Minecraft client = Minecraft.getInstance();
         final int textColor = !active ? 0x666666 : primary ? 0xFFFFFF : 0xD0D0D0;
-        graphics.drawCenteredString(client.font, getMessage(), x0 + width / 2, y0 + (height - client.font.lineHeight) / 2 + 1, withAlpha(textColor, entranceAlpha));
+        graphics.centeredText(client.font, getMessage(), x0 + width / 2, y0 + (height - client.font.lineHeight) / 2 + 1, withAlpha(textColor, entranceAlpha));
     }
 
 }

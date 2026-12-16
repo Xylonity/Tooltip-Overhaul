@@ -1,136 +1,109 @@
 package dev.xylonity.tooltipoverhaul.client.style.effect;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import dev.xylonity.tooltipoverhaul.client.layer.impl.EffectLayer;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
+import dev.xylonity.tooltipoverhaul.client.render.gui.GuiMesh;
 import dev.xylonity.tooltipoverhaul.client.style.effect.internal.EffectCanvas;
+import dev.xylonity.tooltipoverhaul.client.style.effect.internal.EffectParameter;
+import dev.xylonity.tooltipoverhaul.client.style.effect.internal.EffectRuntime;
 import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
 import dev.xylonity.tooltipoverhaul.client.util.ColorUtils;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.world.phys.Vec2;
-import org.joml.Matrix4f;
-
 import java.util.Random;
-import dev.xylonity.tooltipoverhaul.client.style.effect.internal.EffectRuntime;
-import static dev.xylonity.tooltipoverhaul.client.style.effect.internal.EffectCanvas.parameter;
-import static dev.xylonity.tooltipoverhaul.client.style.effect.internal.EffectParameter.*;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.phys.Vec2;
 
 public class FirefliesEffect implements EffectLayer {
-
-    private static final int CORE_COLOR = 0xFFFFF2B8;
-    private static final int GLOW_COLOR = 0xFFD8E86A;
-
+    private static final int CORE_COLOR = -3400;
+    private static final int GLOW_COLOR = -2561942;
     private static final int FIREFLY_COUNT = 12;
-
-    private static final float[][] FIREFLIES = new float[FIREFLY_COUNT * 5][6];
-
-    static {
-        final Random random = new Random(77777L);
-        for (int i = 0; i < FIREFLIES.length; i++) {
-            FIREFLIES[i][0] = 0.25f + random.nextFloat() * 0.55f; // Horizontal speed
-            FIREFLIES[i][1] = 0.20f + random.nextFloat() * 0.50f; // Vertical speed
-            FIREFLIES[i][2] = 0.55f + random.nextFloat() * 0.55f; // Horizontal radial seed
-            FIREFLIES[i][3] = 0.55f + random.nextFloat() * 0.55f; // Vertical radial seed
-            FIREFLIES[i][4] = 0.65f + random.nextFloat() * 0.90f; // Blink speed
-            FIREFLIES[i][5] = random.nextFloat() * (float) Math.PI * 2.0f; // Phase
-        }
-
-    }
+    private static final float[][] FIREFLIES = new float[60][6];
 
     @Override
     public void render(TooltipContext context, Vec2 position) {
-        final int positionX = (int) position.x;
-        final int positionY = (int) position.y;
-        final int tooltipWidth = (int) context.getTooltipSize().x;
-        final int tooltipHeight = (int) context.getTooltipSize().y;
-
-        final long now = System.currentTimeMillis();
-        final float time = (float) (EffectRuntime.seconds(context) / 9);
-
-        final float centerX = positionX + tooltipWidth * 0.5f;
-        final float centerY = positionY + tooltipHeight * 0.5f;
-        final float radiusX = tooltipWidth * 0.5f + 14.0f;
-        final float radiusY = tooltipHeight * 0.5f + 10.0f;
-
-        context.flush();
+        int positionX = (int)position.x;
+        int positionY = (int)position.y;
+        int tooltipWidth = (int)context.getTooltipSize().x;
+        int tooltipHeight = (int)context.getTooltipSize().y;
+        long now = System.currentTimeMillis();
+        float time = (float)(EffectRuntime.seconds(context) / 9.0);
+        float centerX = positionX + tooltipWidth * 0.5F;
+        float centerY = positionY + tooltipHeight * 0.5F;
+        float radiusX = tooltipWidth * 0.5F + 14.0F;
+        float radiusY = tooltipHeight * 0.5F + 10.0F;
         context.push(() -> {
-            RenderSystem.enableBlend();
-            RenderSystem.blendFuncSeparate(
-                    GlStateManager.SourceFactor.SRC_ALPHA,
-                    GlStateManager.DestFactor.ONE,
-                    GlStateManager.SourceFactor.ONE,
-                    GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA
-            );
-
-            RenderSystem.disableDepthTest();
-            RenderSystem.depthMask(false);
-            RenderSystem.disableCull();
-
-            RenderSystem.setShader(GameRenderer::getPositionColorShader);
-
-            final Matrix4f pose = context.getPose().last().pose();
-            final Tesselator tesselator = Tesselator.getInstance();
-
-            for (int i = 0; i < Math.round(FIREFLY_COUNT * EffectRuntime.density()); i++) {
-                final float[] firefly = FIREFLIES[i];
-                renderFirefly(tesselator, pose, centerX, centerY, radiusX, radiusY, time, firefly);
+            for (int i = 0; i < Math.round(12.0F * EffectRuntime.density()); i++) {
+                float[] firefly = FIREFLIES[i];
+                this.renderFirefly(context.getGraphics(), centerX, centerY, radiusX, radiusY, time, firefly);
             }
-
-            RenderSystem.depthMask(true);
-            RenderSystem.enableDepthTest();
-            RenderSystem.blendFunc(
-                    GlStateManager.SourceFactor.SRC_ALPHA,
-                    GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA
-            );
-
-            RenderSystem.disableBlend();
-            RenderSystem.enableCull();
         });
-
     }
 
-    private void renderFirefly(Tesselator tesselator, Matrix4f pose, float centerX, float centerY, float radiusX, float radiusY, float time, float[] firefly) {
-        final float speedX = firefly[0];
-        final float speedY = firefly[1];
-        final float radialSeedX = firefly[2] * parameter(ORBIT_RADIUS);
-        final float radialSeedY = firefly[3] * parameter(ORBIT_RADIUS);
-        final float blinkSpeed = firefly[4] * parameter(TWINKLE_SPEED);
-        final float phase = firefly[5];
-
-        // Independent horizontal and vertical oscillations trace a wandering path
-        final float x = centerX + (float) Math.cos(time * speedX * Math.PI * 14.0f + phase) * radiusX * radialSeedX;
-        final float y = centerY + (float) Math.sin(time * speedY * Math.PI * 10.0f + phase * 1.9f) * radiusY * radialSeedY;
-
-        // Cubed sine keeps them dark most of the cycle
-        final float blinkBase = (float) Math.sin(time * blinkSpeed * Math.PI * 22.0f + phase);
-        final float blink = 1 - parameter(TWINKLE_DEPTH) + (blinkBase > 0 ? blinkBase * blinkBase * blinkBase : 0) * parameter(TWINKLE_DEPTH);
-        if (blink < 0.03f) {
-            return;
+    private void renderFirefly(GuiGraphicsExtractor graphics, float centerX, float centerY, float radiusX, float radiusY, float time, float[] firefly) {
+        float speedX = firefly[0];
+        float speedY = firefly[1];
+        float radialSeedX = firefly[2] * EffectCanvas.parameter(EffectParameter.ORBIT_RADIUS);
+        float radialSeedY = firefly[3] * EffectCanvas.parameter(EffectParameter.ORBIT_RADIUS);
+        float blinkSpeed = firefly[4] * EffectCanvas.parameter(EffectParameter.TWINKLE_SPEED);
+        float phase = firefly[5];
+        float x = centerX + (float)Math.cos(time * speedX * Math.PI * 14.0 + phase) * radiusX * radialSeedX;
+        float y = centerY + (float)Math.sin(time * speedY * Math.PI * 10.0 + phase * 1.9F) * radiusY * radialSeedY;
+        float blinkBase = (float)Math.sin(time * blinkSpeed * Math.PI * 22.0 + phase);
+        float blink = 1.0F
+            - EffectCanvas.parameter(EffectParameter.TWINKLE_DEPTH)
+            + (blinkBase > 0.0F ? blinkBase * blinkBase * blinkBase : 0.0F) * EffectCanvas.parameter(EffectParameter.TWINKLE_DEPTH);
+        if (!(blink < 0.03F)) {
+            float glowRadius = 2.6F + 2.4F * blink;
+            GuiMesh bufferBuilder = GuiMesh.begin(graphics, Mode.TRIANGLES, GuiMesh.Blend.ADDITIVE);
+            EffectCanvas canvas = new EffectCanvas(bufferBuilder, centerX - radiusX, centerY - radiusY, radiusX * 2.0F, radiusY * 2.0F, time * 9.0, 1.0F);
+            canvas.glow(x, y, glowRadius * 1.45F, EffectRuntime.color(1, -2561942), blink * 0.5F);
+            canvas.glow(x, y, glowRadius * 0.55F, EffectRuntime.color(2, -3400), blink * 0.35F);
+            bufferBuilder.submit();
+            float half = (0.8F + 0.5F * blink) * EffectCanvas.parameter(EffectParameter.SIZE);
+            int coreAlpha = AnimationUtils.clamp255((int)(255.0F * blink));
+            bufferBuilder = GuiMesh.begin(graphics, Mode.QUADS, GuiMesh.Blend.ADDITIVE);
+            bufferBuilder.addVertex(x, y - half, 0.0F)
+                .setColor(
+                    ColorUtils.red(EffectRuntime.color(0, -3400)),
+                    ColorUtils.green(EffectRuntime.color(0, -3400)),
+                    ColorUtils.blue(EffectRuntime.color(0, -3400)),
+                    EffectRuntime.alpha(coreAlpha)
+                );
+            bufferBuilder.addVertex(x + half, y, 0.0F)
+                .setColor(
+                    ColorUtils.red(EffectRuntime.color(0, -3400)),
+                    ColorUtils.green(EffectRuntime.color(0, -3400)),
+                    ColorUtils.blue(EffectRuntime.color(0, -3400)),
+                    EffectRuntime.alpha(coreAlpha)
+                );
+            bufferBuilder.addVertex(x, y + half, 0.0F)
+                .setColor(
+                    ColorUtils.red(EffectRuntime.color(0, -3400)),
+                    ColorUtils.green(EffectRuntime.color(0, -3400)),
+                    ColorUtils.blue(EffectRuntime.color(0, -3400)),
+                    EffectRuntime.alpha(coreAlpha)
+                );
+            bufferBuilder.addVertex(x - half, y, 0.0F)
+                .setColor(
+                    ColorUtils.red(EffectRuntime.color(0, -3400)),
+                    ColorUtils.green(EffectRuntime.color(0, -3400)),
+                    ColorUtils.blue(EffectRuntime.color(0, -3400)),
+                    EffectRuntime.alpha(coreAlpha)
+                );
+            bufferBuilder.submit();
         }
-
-        // Soft halo
-        final float glowRadius = 2.6f + 2.4f * blink;
-
-        BufferBuilder bufferBuilder = tesselator.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-        EffectCanvas canvas = new EffectCanvas(bufferBuilder, pose, centerX - radiusX, centerY - radiusY, radiusX * 2, radiusY * 2, time * 9.0, 1);
-        canvas.glow(x, y, glowRadius * 1.45f, EffectRuntime.color(1, GLOW_COLOR), blink * 0.5f);
-        canvas.glow(x, y, glowRadius * 0.55f, EffectRuntime.color(2, CORE_COLOR), blink * 0.35f);
-        BufferUploader.drawWithShader(bufferBuilder.buildOrThrow());
-
-        // Bright core
-        final float half = (0.8f + 0.5f * blink) * parameter(SIZE);
-        final int coreAlpha = AnimationUtils.clamp255((int) (255 * blink));
-
-        bufferBuilder = tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-
-        bufferBuilder.addVertex(pose, x, y - half, 0).setColor(ColorUtils.red(EffectRuntime.color(0, CORE_COLOR)), ColorUtils.green(EffectRuntime.color(0, CORE_COLOR)), ColorUtils.blue(EffectRuntime.color(0, CORE_COLOR)), EffectRuntime.alpha(coreAlpha));
-        bufferBuilder.addVertex(pose, x + half, y, 0).setColor(ColorUtils.red(EffectRuntime.color(0, CORE_COLOR)), ColorUtils.green(EffectRuntime.color(0, CORE_COLOR)), ColorUtils.blue(EffectRuntime.color(0, CORE_COLOR)), EffectRuntime.alpha(coreAlpha));
-        bufferBuilder.addVertex(pose, x, y + half, 0).setColor(ColorUtils.red(EffectRuntime.color(0, CORE_COLOR)), ColorUtils.green(EffectRuntime.color(0, CORE_COLOR)), ColorUtils.blue(EffectRuntime.color(0, CORE_COLOR)), EffectRuntime.alpha(coreAlpha));
-        bufferBuilder.addVertex(pose, x - half, y, 0).setColor(ColorUtils.red(EffectRuntime.color(0, CORE_COLOR)), ColorUtils.green(EffectRuntime.color(0, CORE_COLOR)), ColorUtils.blue(EffectRuntime.color(0, CORE_COLOR)), EffectRuntime.alpha(coreAlpha));
-
-        BufferUploader.drawWithShader(bufferBuilder.buildOrThrow());
     }
 
+    static {
+        Random random = new Random(77777L);
+
+        for (int i = 0; i < FIREFLIES.length; i++) {
+            FIREFLIES[i][0] = 0.25F + random.nextFloat() * 0.55F;
+            FIREFLIES[i][1] = 0.2F + random.nextFloat() * 0.5F;
+            FIREFLIES[i][2] = 0.55F + random.nextFloat() * 0.55F;
+            FIREFLIES[i][3] = 0.55F + random.nextFloat() * 0.55F;
+            FIREFLIES[i][4] = 0.65F + random.nextFloat() * 0.9F;
+            FIREFLIES[i][5] = random.nextFloat() * (float) Math.PI * 2.0F;
+        }
+    }
 }

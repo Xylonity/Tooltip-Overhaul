@@ -3,7 +3,7 @@ package dev.xylonity.tooltipoverhaul.client.screen.config;
 import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 
@@ -80,12 +80,12 @@ public class StyledEditBox extends EditBox {
         return 0xFF161618;
     }
 
-    protected void renderFieldText(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.renderWidget(graphics, mouseX, mouseY, partialTick);
+    protected void renderFieldText(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractWidgetRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override
-    public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         final int x0 = getX();
         final int y0 = getY();
         final int x1 = x0 + getWidth();
@@ -102,13 +102,13 @@ public class StyledEditBox extends EditBox {
         final int paddingX = 5;
 
         graphics.enableScissor(x0 + 1, y0 + 1, x1 - 1, y1 - 1);
-        graphics.pose().pushPose();
+        graphics.pose().pushMatrix();
 
-        graphics.pose().translate(paddingX, offsetY, 0);
+        graphics.pose().translate(paddingX, offsetY);
 
         renderFieldText(graphics, mouseX - paddingX, mouseY - offsetY, partialTick);
 
-        graphics.pose().popPose();
+        graphics.pose().popMatrix();
         graphics.disableScissor();
     }
 

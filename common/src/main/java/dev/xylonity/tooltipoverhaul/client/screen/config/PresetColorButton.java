@@ -1,8 +1,9 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
 import dev.xylonity.tooltipoverhaul.config.parser.ConfigColorParser;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.resources.language.I18n;
@@ -60,8 +61,11 @@ final class PresetColorButton extends AbstractWidget {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (!active || !visible || button != 0 || !clicked(mouseX, mouseY)) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        final double mouseX = event.x();
+        final double mouseY = event.y();
+        final int button = event.button();
+        if (!active || !visible || button != 0 || !isMouseOver(mouseX, mouseY)) {
             return false;
         }
 
@@ -90,7 +94,7 @@ final class PresetColorButton extends AbstractWidget {
     }
 
     @Override
-    protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         final int x0 = getX();
         final int y0 = getY();
         final int width = getWidth();
@@ -117,7 +121,7 @@ final class PresetColorButton extends AbstractWidget {
             contentX += swatchSpace;
         }
 
-        graphics.drawString(client.font, text, contentX, y0 + (height - client.font.lineHeight) / 2 + 1, 0xFFD0D0D0, false);
+        graphics.text(client.font, text, contentX, y0 + (height - client.font.lineHeight) / 2 + 1, 0xFFD0D0D0, false);
         ConfigIconButton.drawIcon(graphics, ConfigIconButton.Icon.EXPAND, contentX + client.font.width(text) + iconGap, y0 + (height - ConfigIconButton.Icon.EXPAND.height) / 2, 0xFFD0D0D0);
     }
 

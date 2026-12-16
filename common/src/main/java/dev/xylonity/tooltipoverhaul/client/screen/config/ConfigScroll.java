@@ -1,6 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 
 import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.dimAccent;
@@ -63,7 +63,7 @@ final class ConfigScroll {
         return Mth.clamp(progress, 0, 1) * maximum;
     }
 
-    static void render(GuiGraphics graphics, int rightEdge, Geometry geometry, int accent, double mouseX, double mouseY, boolean active) {
+    static void render(GuiGraphicsExtractor graphics, int rightEdge, Geometry geometry, int accent, double mouseX, double mouseY, boolean active) {
         if (geometry == null) {
             return;
         }
@@ -78,7 +78,7 @@ final class ConfigScroll {
         return geometry != null && mouseX >= rightEdge - 8 && mouseX < rightEdge && mouseY >= geometry.top() && mouseY < geometry.bottom();
     }
 
-    private static void drawVerticalPill(GuiGraphics graphics, int x, int y, int width, int height, int color) {
+    private static void drawVerticalPill(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color) {
         if (width <= 0 || height <= 0) {
             return;
         }

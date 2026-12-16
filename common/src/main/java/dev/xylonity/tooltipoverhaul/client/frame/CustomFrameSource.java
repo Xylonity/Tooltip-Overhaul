@@ -1,6 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.frame;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 
 import org.jetbrains.annotations.Nullable;
@@ -12,7 +12,7 @@ import java.nio.file.*;
  * One effective resourcepack document and its optional copy (replacement)
  */
 public record CustomFrameSource(
-        ResourceLocation location,
+        Identifier location,
         Path file,
         @Nullable Resource resource,
         boolean primary

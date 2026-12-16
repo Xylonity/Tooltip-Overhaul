@@ -1,30 +1,34 @@
 package dev.xylonity.tooltipoverhaul.registry;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.xylonity.tooltipoverhaul.TooltipOverhaul;
 import dev.xylonity.tooltipoverhaul.client.screen.config.TooltipOverhaulConfigScreen;
+import dev.xylonity.tooltipoverhaul.client.util.GuiInput;
 import dev.xylonity.tooltipoverhaul.config.TooltipsConfig;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 
 public class TooltipOverhaulKeyMappings {
 
+    public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(TooltipOverhaul.pathOf("binds"));
+
     public static final KeyMapping PIN_TOOLTIP = new KeyMapping(
-            "tooltipoverhaul.binds.pin_tooltip", InputConstants.UNKNOWN.getValue(), "tooltipoverhaul.binds.category");
+            "tooltipoverhaul.binds.pin_tooltip", InputConstants.UNKNOWN.getValue(), CATEGORY);
 
     public static final KeyMapping COMPARE_TOOLTIP = new KeyMapping(
             "tooltipoverhaul.binds.compare_bind",
             InputConstants.KEY_LSHIFT,
-            "tooltipoverhaul.binds.category"
+            CATEGORY
     );
 
     public static final KeyMapping OPEN_CONFIG = new KeyMapping(
             "tooltipoverhaul.binds.open_config",
             InputConstants.UNKNOWN.getValue(),
-            "tooltipoverhaul.binds.category"
+            CATEGORY
     );
 
     public static boolean handleConfigShortcut(Minecraft client, int key, int scanCode) {
-        if (client.screen != null || !OPEN_CONFIG.matches(key, scanCode)) {
+        if (client.screen != null || !OPEN_CONFIG.matches(GuiInput.key(key, scanCode, 0))) {
             return false;
         }
 
@@ -34,7 +38,7 @@ public class TooltipOverhaulKeyMappings {
     }
 
     public static boolean handleConfigMouseShortcut(Minecraft client, int button) {
-        if (client.screen != null || !OPEN_CONFIG.matchesMouse(button)) {
+        if (client.screen != null || !OPEN_CONFIG.matchesMouse(GuiInput.click(0, 0, button))) {
             return false;
         }
 

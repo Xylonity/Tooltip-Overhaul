@@ -4,7 +4,7 @@ import dev.xylonity.tooltipoverhaul.client.render.TooltipAnimationState;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipHoverTracker;
 import dev.xylonity.tooltipoverhaul.client.util.TooltipScrollState;
 import dev.xylonity.tooltipoverhaul.compat.emi.EmiDeferredHover;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,8 +18,8 @@ import java.util.List;
 @Mixin(value = Screen.class)
 abstract class ScreenRecorderMixin {
 
-    @Inject(method = "render", at = @At("TAIL"))
-    private void to$emiRecord(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    @Inject(method = "extractRenderState", at = @At("TAIL"))
+    private void to$emiRecord(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
         final Object self = this;
         try {
             final ClassLoader classLoader = self.getClass().getClassLoader();

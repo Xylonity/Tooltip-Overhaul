@@ -1,7 +1,7 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 
@@ -25,9 +25,9 @@ final class LocalizedEditBox extends StyledEditBox {
     }
 
     @Override
-    protected void renderFieldText(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    protected void renderFieldText(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (showsTranslation()) {
-            graphics.drawString(font, font.plainSubstrByWidth(I18n.get(getValue()), getInnerWidth()), getX(), getY(), 0xFFD0D0D0, false);
+            graphics.text(font, font.plainSubstrByWidth(I18n.get(getValue()), getInnerWidth()), getX(), getY(), 0xFFD0D0D0, false);
         }
         else {
             super.renderFieldText(graphics, mouseX, mouseY, partialTick);

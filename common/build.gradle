@@ -10,21 +10,16 @@ neoForge {
     if (at.exists()) {
         accessTransformers.from(at.absolutePath)
     }
-    parchment {
-        minecraftVersion = parchment_minecraft
-        mappingsVersion = parchment_version
-    }
 }
 
 dependencies {
     compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.7'
     compileOnly group: 'io.github.llamalad7', name: 'mixinextras-common', version: '0.3.5'
 
-    compileOnlyApi "mezz.jei:jei-${minecraft_version}-common-api:19.21.2.313"
-    implementation "mezz.jei:jei-${minecraft_version}-common:19.21.2.313"
+    compileOnlyApi "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
 
-    compileOnlyApi "dev.emi:emi-xplat-mojmap:1.1.22+1.21.1:api"
-    implementation "dev.emi:emi-xplat-mojmap:1.1.22+1.21.1"
+    // EMI has no 26.x build yet. Its API is only touched through EmiProxy, which checks that EMI is loaded first.
+    compileOnly "dev.emi:emi-xplat-mojmap:1.1.22+1.21.1:api"
 
     annotationProcessor group: 'io.github.llamalad7', name: 'mixinextras-common', version: '0.3.5'
 

@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public class CustomFrameDataDeserializer implements JsonDeserializer<CustomFrameData> {
 
@@ -24,7 +24,7 @@ public class CustomFrameDataDeserializer implements JsonDeserializer<CustomFrame
         final List<String> items = parseStringList(entry, "items");
         final List<String> tags = parseStringList(entry, "tags");
         for (String id : Stream.concat(items.stream(), tags.stream()).toList()) {
-            if (ResourceLocation.tryParse(id) == null) {
+            if (Identifier.tryParse(id) == null) {
                 throw new JsonParseException("Invalid item or tag ID: " + id);
             }
 

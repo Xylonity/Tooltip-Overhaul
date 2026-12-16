@@ -8,6 +8,7 @@ import net.minecraft.client.MouseHandler;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.world.inventory.Slot;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -31,15 +32,16 @@ public abstract class MouseHandlerMixin {
         return client.mouseHandler.ypos() * client.getWindow().getGuiScaledHeight() / client.getWindow().getScreenHeight();
     }
 
-    @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
-    private void tooltipoverhaul$onPress(long window, int button, int action, int modifiers, CallbackInfo ci) {
+    @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
+    private void tooltipoverhaul$onPress(long window, MouseButtonInfo buttonInfo, int action, CallbackInfo ci) {
         final Minecraft client = Minecraft.getInstance();
-        if (window == client.getWindow().getWindow() && PinnedTooltipState.mouseButton(tooltipoverhaul$mouseX(client), tooltipoverhaul$mouseY(client), button, action)) {
+        final int button = buttonInfo.button();
+        if (window == client.getWindow().handle() && PinnedTooltipState.mouseButton(tooltipoverhaul$mouseX(client), tooltipoverhaul$mouseY(client), button, action)) {
             ci.cancel();
             return;
         }
 
-        if (window == client.getWindow().getWindow() && action == GLFW.GLFW_PRESS && TooltipOverhaulKeyMappings.handleConfigMouseShortcut(client, button)) {
+        if (window == client.getWindow().handle() && action == GLFW.GLFW_PRESS && TooltipOverhaulKeyMappings.handleConfigMouseShortcut(client, button)) {
             ci.cancel();
         }
 
@@ -49,7 +51,7 @@ public abstract class MouseHandlerMixin {
     private void tooltipoverhaul$onScroll(long window, double dx, double dy, CallbackInfo ci) {
         final Minecraft minecraft = Minecraft.getInstance();
         tooltipoverhaul$deferredDy = Double.NaN;
-        if (window != minecraft.getWindow().getWindow()) {
+        if (window != minecraft.getWindow().handle()) {
             return;
         }
 
@@ -99,7 +101,7 @@ public abstract class MouseHandlerMixin {
         }
 
         try {
-            final Slot slot = ((AbstractContainerScreenMixin) container).getHoveredSlot();
+            final Slot slot = ((AbstractContainerScreenMixin) container).tooltipoverhaul$getHoveredSlot();
             return slot != null && slot.hasItem() && slot.getItem().getTooltipImage().isPresent();
         }
         catch (Throwable ignored) {

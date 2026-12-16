@@ -5,7 +5,9 @@ import dev.xylonity.tooltipoverhaul.TooltipOverhaul;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.RemotePlayer;
-import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.core.ClientAsset;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.decoration.ArmorStand;
 
@@ -14,7 +16,7 @@ import java.util.UUID;
 public final class PreviewEntityCache {
 
     private static final GameProfile PROFILE = new GameProfile(new UUID(0L, 0L), "");
-    private static final PlayerSkin SKIN = new PlayerSkin(TooltipOverhaul.pathOf("textures/preview/dummy.png"), null, null, null, PlayerSkin.Model.WIDE, true);
+    private static final PlayerSkin SKIN = new PlayerSkin(new ClientAsset.ResourceTexture(TooltipOverhaul.pathOf("preview/dummy")), null, null, PlayerModelType.WIDE, true);
 
     private static ArmorStand armorStand;
     private static PreviewPlayer player;

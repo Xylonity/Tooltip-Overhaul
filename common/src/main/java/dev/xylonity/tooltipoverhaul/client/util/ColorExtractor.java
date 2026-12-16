@@ -3,8 +3,9 @@ package dev.xylonity.tooltipoverhaul.client.util;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.xylonity.tooltipoverhaul.client.style.overlay.DefaultOverlay;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.util.ARGB;
 
 import java.awt.*;
 import java.io.InputStream;
@@ -21,13 +22,13 @@ public final class ColorExtractor {
     private static final int INNER_MARGIN = 14;
 
     // Per-frame gradient cache
-    private static final Map<ResourceLocation, int[][]> GRADIENT_CACHE = new ConcurrentHashMap<>();
+    private static final Map<Identifier, int[][]> GRADIENT_CACHE = new ConcurrentHashMap<>();
 
     public static void reset() {
         GRADIENT_CACHE.clear();
     }
 
-    public static int[] getOverlayGradient(ResourceLocation texture) {
+    public static int[] getOverlayGradient(Identifier texture) {
         final DefaultOverlay.OverlayTexture overlay = DefaultOverlay.textureOf(texture);
         int[][] allColors = GRADIENT_CACHE.computeIfAbsent(texture, tex -> computeAllFrames(tex, overlay.sheet().frameWidth(), overlay.sheet().frameHeight()));
         if (allColors.length == 0) {
@@ -38,7 +39,7 @@ public final class ColorExtractor {
         return allColors[Math.max(0, Math.min(idx, allColors.length - 1))];
     }
 
-    private static int[][] computeAllFrames(ResourceLocation texture, int frameWidth, int frameHeight) {
+    private static int[][] computeAllFrames(Identifier texture, int frameWidth, int frameHeight) {
         try {
             Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(texture);
             if (resource.isEmpty()) {
@@ -104,7 +105,7 @@ public final class ColorExtractor {
         // Hue histogram
         for (int y = y0; y < y1; y += SAMPLEX) {
             for (int x = x0; x < x1; x += SAMPLEX) {
-                int abgr = image.getPixelRGBA(x, y);
+                int abgr = ARGB.toABGR(image.getPixel(x, y));
 
                 int alpha = (abgr >>> 24) & 0xFF;
                 if (alpha < MIN_ALPHA) {
@@ -168,7 +169,7 @@ public final class ColorExtractor {
 
         for (int y = y0; y < y1; y += SAMPLEX) {
             for (int x = x0; x < x1; x += SAMPLEX) {
-                int abgr = image.getPixelRGBA(x, y);
+                int abgr = ARGB.toABGR(image.getPixel(x, y));
 
                 int alpha = (abgr >>> 24) & 0xFF;
                 if (alpha < MIN_ALPHA) {

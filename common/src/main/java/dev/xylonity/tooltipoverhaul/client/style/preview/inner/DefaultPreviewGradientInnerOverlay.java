@@ -25,7 +25,7 @@ public class DefaultPreviewGradientInnerOverlay implements PreviewInnerOverlayLa
     @Override
     @SuppressWarnings("deprecation")
     public void render(TooltipContext context, Vec2 startPosition, Vec2 endPosition) {
-        context.getGraphics().drawManaged(() -> renderFrame(context, startPosition, endPosition));
+        renderFrame(context, startPosition, endPosition);
     }
 
     private void renderFrame(TooltipContext context, Vec2 startPosition, Vec2 endPosition) {

@@ -34,16 +34,16 @@ public class DefaultEquippedBadge implements BackgroundLayer {
         final int backgroundColor = ColorUtils.getBackgroundColor(context);
 
         // Background
-        context.getGraphics().fill(x0, y0, x1, y1, 0, backgroundColor);
+        context.getGraphics().fill(x0, y0, x1, y1, backgroundColor);
 
         // Top border
-        context.getGraphics().fill(x0, y0 - 1, x1, y0, 0, backgroundColor);
+        context.getGraphics().fill(x0, y0 - 1, x1, y0, backgroundColor);
         // Bottom border
-        context.getGraphics().fill(x0, y1 + 1, x1, y1, 0, backgroundColor);
+        context.getGraphics().fill(x0, y1 + 1, x1, y1, backgroundColor);
         // Left border
-        context.getGraphics().fill(x0 - 1, y0, x0, y1, 0, backgroundColor);
+        context.getGraphics().fill(x0 - 1, y0, x0, y1, backgroundColor);
         // Right border
-        context.getGraphics().fill(x1 + 1, y0, x1, y1, 0, backgroundColor);
+        context.getGraphics().fill(x1 + 1, y0, x1, y1, backgroundColor);
 
         RenderUtils.renderFrameGradient(context.getGraphics(), x1 - 1, y0 + 1, x0 - x1 + 2, y1 - y0 - 2, color1, color2, color3);
 
@@ -52,12 +52,12 @@ public class DefaultEquippedBadge implements BackgroundLayer {
         context.getGraphics().fill(x1, y1, x0, y1 - 1, color3);
 
         final Component text = Component.translatable("tooltipoverhaul.equipped_badge_text");
-        final int textHeight = ClientTooltipComponent.create(text.getVisualOrderText()).getHeight();
+        final int textHeight = ClientTooltipComponent.create(text.getVisualOrderText()).getHeight(context.getFont());
         final int textX = (int) (x0 + context.getTooltipSize().x / 2f - context.getFont().width(text) / 2f + context.getPaddingX());
         final int textY = (int) (y0 - textHeight / 2f +  sizeY / 1.7f);
 
         // Equipped text
-        context.getGraphics().drawString(context.getFont(), text, textX, textY, color1, false);
+        context.getGraphics().text(context.getFont(), text, textX, textY, color1, false);
     }
 
 }

@@ -12,7 +12,7 @@ public class DefaultPreviewBackground implements PreviewBackgroundLayer {
     @Override
     @SuppressWarnings("deprecation")
     public void render(TooltipContext context, Vec2 startPosition, Vec2 endPosition) {
-        context.getGraphics().drawManaged(() -> renderBackground(context, startPosition, endPosition));
+        renderBackground(context, startPosition, endPosition);
     }
 
     private void renderBackground(TooltipContext context, Vec2 startPosition, Vec2 endPosition) {

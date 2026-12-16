@@ -2,8 +2,9 @@ package dev.xylonity.tooltipoverhaul.client.screen.config;
 
 import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
 import dev.xylonity.tooltipoverhaul.client.util.ColorUtils;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
@@ -34,12 +35,12 @@ final class ToggleButton extends AbstractWidget {
     }
 
     @Override
-    public void onClick(double mouseX, double mouseY) {
+    public void onClick(MouseButtonEvent event, boolean doubleClick) {
         toggled = !toggled;
     }
 
     @Override
-    protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         animation = toggled ? Math.min(1f, animation + 0.2f) : Math.max(0f, animation - 0.2f);
         final float eased = AnimationUtils.smoothstep(0f, 1f, animation);
         final int x0 = getX();
@@ -71,7 +72,7 @@ final class ToggleButton extends AbstractWidget {
         if (eased > 0.6f) {
             int alpha = (int) (0xFF * (eased - 0.6f) / 0.4f);
             if (alpha >= 0x10) {
-                graphics.drawString(client.font, "ON", x0 + 6, textY, withAlpha(accent, alpha), false);
+                graphics.text(client.font, "ON", x0 + 6, textY, withAlpha(accent, alpha), false);
             }
 
         }
@@ -79,7 +80,7 @@ final class ToggleButton extends AbstractWidget {
             final int alpha = (int) (0xFF * (0.4f - eased) / 0.4f);
             if (alpha >= 0x10) {
                 final String text = "OFF";
-                graphics.drawString(client.font, text, x0 + width - 5 - client.font.width(text), textY, withAlpha(0x666666, alpha), false);
+                graphics.text(client.font, text, x0 + width - 5 - client.font.width(text), textY, withAlpha(0x666666, alpha), false);
             }
 
         }

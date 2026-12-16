@@ -1,5 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import dev.xylonity.tooltipoverhaul.client.util.GuiInput;
 import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
 import dev.xylonity.tooltipoverhaul.client.util.Palette;
 import dev.xylonity.tooltipoverhaul.config.ConfigManager;
@@ -7,9 +8,9 @@ import dev.xylonity.tooltipoverhaul.config.TooltipsConfig;
 import dev.xylonity.tooltipoverhaul.config.parser.ConfigColorParser;
 import dev.xylonity.tooltipoverhaul.config.wrapper.AutoConfig;
 import dev.xylonity.tooltipoverhaul.config.wrapper.ConfigEntry;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
@@ -201,12 +202,12 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
     }
 
     @Override
-    public void resize(Minecraft minecraft, int width, int height) {
+    public void resize(int width, int height) {
         if (panel != null) {
             panel.applyToFields();
         }
 
-        super.resize(minecraft, width, height);
+        super.resize(width, height);
     }
 
     @Override
@@ -220,7 +221,7 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
 
     @Override
     protected boolean handleKeyPressed(int key, int scancode, int modifiers) {
-        if (key == GLFW.GLFW_KEY_F && hasControlDown() && searchBox != null) {
+        if (key == GLFW.GLFW_KEY_F && GuiInput.hasControlDown() && searchBox != null) {
             this.setFocused(searchBox);
             searchBox.setFocused(true);
             return true;
@@ -282,11 +283,11 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         renderScreenShell(graphics, meta != null ? meta.description() : "");
         renderHeaderInfo(graphics);
 
-        super.render(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 
         renderModifiedCounter(graphics);
 
@@ -298,7 +299,7 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
 
     }
 
-    private void renderHeaderInfo(GuiGraphics graphics) {
+    private void renderHeaderInfo(GuiGraphicsExtractor graphics) {
         if (panel == null) {
             return;
         }
@@ -315,12 +316,12 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
 
         final int alpha = (int) (0xFF * AnimationUtils.easeOutCubic(Mth.clamp((Util.getMillis() - openedAt - 120) / 240f, 0f, 1f)));
         if (alpha >= 0x10) {
-            graphics.drawString(font, text, width - 14 - font.width(text), 34, withAlpha(0x4A4A4A, alpha), false);
+            graphics.text(font, text, width - 14 - font.width(text), 34, withAlpha(0x4A4A4A, alpha), false);
         }
 
     }
 
-    private void renderModifiedCounter(GuiGraphics graphics) {
+    private void renderModifiedCounter(GuiGraphicsExtractor graphics) {
         if (panel == null) {
             return;
         }
@@ -338,7 +339,7 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
         final int[] ac = rgb(accent);
         graphics.fill(textX - 8, textY + 2, textX - 4, textY + 6, 0xFF000000 | (ac[0] << 16) | (ac[1] << 8) | ac[2]);
 
-        graphics.drawString(font, text, textX, textY, withAlpha(accent, 0xE0), false);
+        graphics.text(font, text, textX, textY, withAlpha(accent, 0xE0), false);
     }
 
 }

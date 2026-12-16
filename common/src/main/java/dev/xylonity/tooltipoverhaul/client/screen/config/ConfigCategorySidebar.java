@@ -1,7 +1,7 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 
@@ -46,10 +46,10 @@ final class ConfigCategorySidebar extends ConfigNavigationList<ConfigCategorySid
                     }
 
                     @Override
-                    public void renderTrailing(GuiGraphics graphics, Item item, int index, int right, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
+                    public void renderTrailing(GuiGraphicsExtractor graphics, Item item, int index, int right, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
                         final String count = Integer.toString(item.count());
                         final int color = selected ? accent & 0x00FFFFFF : 0x505050;
-                        graphics.drawString(Minecraft.getInstance().font, count, right - Minecraft.getInstance().font.width(count),
+                        graphics.text(Minecraft.getInstance().font, count, right - Minecraft.getInstance().font.width(count),
                                 y + (rowHeight - 2 - Minecraft.getInstance().font.lineHeight) / 2 + 1, withAlpha(color, alpha), false);
                     }
 

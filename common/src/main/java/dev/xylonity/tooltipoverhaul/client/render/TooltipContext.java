@@ -1,41 +1,45 @@
 package dev.xylonity.tooltipoverhaul.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.PoseStack.Pose;
 import com.mojang.math.Axis;
-import dev.xylonity.tooltipoverhaul.client.layer.ITooltipLayer;
-import dev.xylonity.tooltipoverhaul.client.layer.LayerDepth;
-import dev.xylonity.tooltipoverhaul.client.layout.TooltipPositionCalculator;
-import dev.xylonity.tooltipoverhaul.client.layout.TooltipSizeCalculator;
-import dev.xylonity.tooltipoverhaul.client.layout.TooltipLayout;
-import dev.xylonity.tooltipoverhaul.client.layout.FloatingLayout;
 import dev.xylonity.tooltipoverhaul.client.frame.CustomFrameData;
 import dev.xylonity.tooltipoverhaul.client.frame.CustomFrameManager;
+import dev.xylonity.tooltipoverhaul.client.layer.ITooltipLayer;
+import dev.xylonity.tooltipoverhaul.client.layer.LayerDepth;
+import dev.xylonity.tooltipoverhaul.client.layout.FloatingLayout;
+import dev.xylonity.tooltipoverhaul.client.layout.TooltipLayout;
+import dev.xylonity.tooltipoverhaul.client.layout.TooltipPositionCalculator;
+import dev.xylonity.tooltipoverhaul.client.layout.TooltipSizeCalculator;
+import dev.xylonity.tooltipoverhaul.client.render.gui.Gui3D;
 import dev.xylonity.tooltipoverhaul.client.util.ModNameUtils;
 import dev.xylonity.tooltipoverhaul.client.util.RenderUtils;
 import dev.xylonity.tooltipoverhaul.client.util.TextAxis;
 import dev.xylonity.tooltipoverhaul.client.util.TextUtils;
+import dev.xylonity.tooltipoverhaul.config.TooltipsConfig;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec2;
 import org.jetbrains.annotations.NotNull;
-import org.joml.Matrix4f;
-
 import org.jetbrains.annotations.Nullable;
-import java.util.List;
+import org.joml.Matrix3x2f;
+import org.joml.Matrix3x2fStack;
+import org.joml.Matrix3x2fc;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 
-/**
- * Renderer wrapper that contains the relevant info from the tooltip context
- */
 public class TooltipContext {
-
     private boolean pinned;
-
-    private final GuiGraphics graphics;
+    private final GuiGraphicsExtractor graphics;
     private final Font font;
     private List<ClientTooltipComponent> components;
     private final int mouseX;
@@ -43,36 +47,49 @@ public class TooltipContext {
     private final int screenWidth;
     private final int screenHeight;
     private final ClientTooltipPositioner tooltipPositioner;
-
     private final ItemStack stack;
-
     private Vec2 tooltipSize;
     private Vec2 tooltipPosition;
     private FloatingLayout floatingLayout;
     private LayerDepth layerDepth;
-
     private List<ITooltipLayer> layers;
-    private final @Nullable CustomFrameData frameData;
-
+    @Nullable
+    private final CustomFrameData frameData;
     private final boolean isMainTooltip;
     private final boolean isEmptyTooltip;
     private final boolean hasIcon;
     private final TooltipLayout.Style layoutStyle;
     private final String compactModName;
     private final boolean hasDividerLine;
-
     private final int paddingX;
     private final int paddingY;
-
     private final TooltipPositionCalculator positionCalculator;
     private final TooltipSizeCalculator sizeCalculator;
-
     private static final long START_TIME = System.currentTimeMillis();
+    @Nullable
+    private TooltipContext otherTooltipContext = null;
+    private final PoseStack pose3D = new PoseStack();
+    private final List<TooltipContext.Deferred> deferred = new ArrayList<>();
+    private final float viewOffsetX;
+    private final float viewOffsetY;
 
-    private @Nullable TooltipContext otherTooltipContext = null;
-
-    public TooltipContext(GuiGraphics graphics, Font font, List<ClientTooltipComponent> components, int mouseX, int mouseY, int screenWidth, int screenHeight, ClientTooltipPositioner tooltipPositioner, @NotNull ItemStack stack, boolean isMainTooltip) {
+    public TooltipContext(
+        GuiGraphicsExtractor graphics,
+        Font font,
+        List<ClientTooltipComponent> components,
+        int mouseX,
+        int mouseY,
+        int screenWidth,
+        int screenHeight,
+        ClientTooltipPositioner tooltipPositioner,
+        @NotNull ItemStack stack,
+        boolean isMainTooltip
+    ) {
         this.graphics = graphics;
+        Matrix3x2fc base = graphics.pose();
+        this.anchorPose3D();
+        this.viewOffsetX = base.m20();
+        this.viewOffsetY = base.m21();
         this.font = font;
         List<ClientTooltipComponent> resolvedComponents = ModNameUtils.appendModName(components, stack);
         resolvedComponents = TextUtils.appendDurability(resolvedComponents, stack);
@@ -87,77 +104,78 @@ public class TooltipContext {
         this.frameData = CustomFrameManager.of(stack).orElse(null);
         this.isEmptyTooltip = stack.isEmpty();
         this.hasIcon = RenderUtils.hasIcon(this);
-        this.layoutStyle = TooltipLayout.resolveStyle(RenderUtils.getTooltipLayout(this), hasIcon, !stack.isEmpty() && !resolvedComponents.isEmpty() && resolvedComponents.get(0) instanceof ClientTextTooltip);
-        this.compactModName = layoutStyle == TooltipLayout.Style.COMPACT && RenderUtils.shouldShowCompactModName(this) ? ModNameUtils.getModName(stack) : "";
-        this.components = compactModName.isEmpty() ? resolvedComponents : ModNameUtils.removeTrailingModName(resolvedComponents, compactModName);
+        this.layoutStyle = TooltipLayout.resolveStyle(
+            RenderUtils.getTooltipLayout(this),
+            this.hasIcon,
+            !stack.isEmpty() && !resolvedComponents.isEmpty() && resolvedComponents.get(0) instanceof ClientTextTooltip
+        );
+        this.compactModName = this.layoutStyle == TooltipLayout.Style.COMPACT && RenderUtils.shouldShowCompactModName(this)
+            ? ModNameUtils.getModName(stack)
+            : "";
+        this.components = this.compactModName.isEmpty() ? resolvedComponents : ModNameUtils.removeTrailingModName(resolvedComponents, this.compactModName);
         this.hasDividerLine = RenderUtils.hasDividerLine(this);
         this.paddingX = RenderUtils.calculatePadding(this, TextAxis.X);
         this.paddingY = RenderUtils.calculatePadding(this, TextAxis.Y);
         this.positionCalculator = new TooltipPositionCalculator(this);
         this.sizeCalculator = new TooltipSizeCalculator(this);
-        final int maxWidthPercent = RenderUtils.getMaxTooltipWidth(this);
+        int maxWidthPercent = RenderUtils.getMaxTooltipWidth(this);
         if (maxWidthPercent < 100) {
-            final int maxWidth = screenWidth * maxWidthPercent / 100 - paddingX * 2;
+            int maxWidth = screenWidth * maxWidthPercent / 100 - this.paddingX * 2;
             this.components = TextUtils.wrapToWidth(this.components, font, maxWidth - TooltipLayout.titleInset(this), maxWidth);
         }
-
     }
 
     public boolean isPinned() {
-        return pinned;
+        return this.pinned;
     }
 
     public void setPinned(boolean value) {
-        pinned = value;
-        floatingLayout = null;
+        this.pinned = value;
+        this.floatingLayout = null;
     }
 
-    public GuiGraphics getGraphics() {
-        return graphics;
+    public GuiGraphicsExtractor getGraphics() {
+        return this.graphics;
     }
 
     public Font getFont() {
-        return font;
+        return this.font;
     }
 
     public List<ClientTooltipComponent> getComponents() {
-        return components;
+        return this.components;
     }
 
     public String getCompactModName() {
-        return compactModName;
+        return this.compactModName;
     }
 
     public int getMouseX() {
-        return mouseX;
+        return this.mouseX;
     }
 
     public int getMouseY() {
-        return mouseY;
+        return this.mouseY;
     }
 
     public int getScreenWidth() {
-        return screenWidth;
+        return this.screenWidth;
     }
 
     public int getScreenHeight() {
-        return screenHeight;
+        return this.screenHeight;
     }
 
     public ClientTooltipPositioner getTooltipPositioner() {
-        return tooltipPositioner;
-    }
-
-    public MultiBufferSource getBuffer() {
-        return graphics.bufferSource();
+        return this.tooltipPositioner;
     }
 
     public ItemStack getStack() {
-        return stack;
+        return this.stack;
     }
 
     public boolean isMainTooltip() {
-        return isMainTooltip;
+        return this.isMainTooltip;
     }
 
     public void setTooltipSize(Vec2 tooltipSize) {
@@ -166,7 +184,7 @@ public class TooltipContext {
     }
 
     public Vec2 getTooltipSize() {
-        return tooltipSize;
+        return this.tooltipSize;
     }
 
     public void setTooltipPosition(Vec2 tooltipPosition) {
@@ -179,11 +197,11 @@ public class TooltipContext {
     }
 
     public LayerDepth getLayerDepth() {
-        return layerDepth;
+        return this.layerDepth;
     }
 
     public Vec2 getTooltipPosition() {
-        return tooltipPosition;
+        return this.tooltipPosition;
     }
 
     public void setTooltipLayers(List<ITooltipLayer> layers) {
@@ -191,31 +209,31 @@ public class TooltipContext {
     }
 
     public List<ITooltipLayer> getTooltipLayers() {
-        return layers;
+        return this.layers;
     }
 
     public boolean isEmptyTooltip() {
-        return isEmptyTooltip;
+        return this.isEmptyTooltip;
     }
 
     public boolean hasIcon() {
-        return hasIcon;
+        return this.hasIcon;
     }
 
     public TooltipLayout.Style getLayoutStyle() {
-        return layoutStyle;
+        return this.layoutStyle;
     }
 
     public FloatingLayout getFloatingLayout() {
-        if (floatingLayout == null) {
-            floatingLayout = FloatingLayout.create(this);
+        if (this.floatingLayout == null) {
+            this.floatingLayout = FloatingLayout.create(this);
         }
 
-        return floatingLayout;
+        return this.floatingLayout;
     }
 
     public boolean hasDividerLine() {
-        return hasDividerLine;
+        return this.hasDividerLine;
     }
 
     public long getStartTime() {
@@ -223,24 +241,24 @@ public class TooltipContext {
     }
 
     public int getPaddingX() {
-        return paddingX;
+        return this.paddingX;
     }
 
     public int getPaddingY() {
-        return paddingY;
+        return this.paddingY;
     }
 
     public TooltipPositionCalculator getPositionCalculator() {
-        return positionCalculator;
+        return this.positionCalculator;
     }
 
     public TooltipSizeCalculator getSizeCalculator() {
-        return sizeCalculator;
+        return this.sizeCalculator;
     }
 
     @Nullable
     public CustomFrameData getFrameData() {
-        return frameData;
+        return this.frameData;
     }
 
     public void setOtherTooltipContext(@Nullable TooltipContext otherTooltipContext) {
@@ -250,57 +268,108 @@ public class TooltipContext {
 
     @Nullable
     public TooltipContext getOtherTooltipContext() {
-        return otherTooltipContext;
+        return this.otherTooltipContext;
     }
 
-    public void flush() {
-        this.graphics.flush();
+    public Matrix3x2fStack getPose() {
+        return this.graphics.pose();
     }
 
-    public PoseStack getPose() {
-        return graphics.pose();
+    public Matrix4fc getPose3D() {
+        return this.pose3D.last().pose();
+    }
+
+    public float getViewOffsetX() {
+        return this.viewOffsetX;
+    }
+
+    public float getViewOffsetY() {
+        return this.viewOffsetY;
+    }
+
+    public void anchorPose3D() {
+        Matrix3x2fc base = this.graphics.pose();
+        Pose current = this.pose3D.last();
+        current.setIdentity();
+        current.pose().set(base.m00(), base.m01(), 0.0F, 0.0F, base.m10(), base.m11(), 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, base.m20(), base.m21(), 0.0F, 1.0F);
+    }
+
+    public void pushPose() {
+        this.graphics.pose().pushMatrix();
+        this.pose3D.pushPose();
+    }
+
+    public void popPose() {
+        this.pose3D.popPose();
+        this.graphics.pose().popMatrix();
     }
 
     public void push(Runnable r) {
-        getPose().pushPose();
+        this.pushPose();
+
         try {
             r.run();
+        } finally {
+            this.popPose();
         }
-        finally {
-            getPose().popPose();
-        }
-
     }
 
-    /**
-     * Scissor helper that runs the rectangle through the current pose translation/scale before applying it
-     */
     public void enableScissor(int x0, int y0, int x1, int y1) {
-        final Matrix4f pose = getPose().last().pose();
-        final float px0 = pose.m00() * x0 + pose.m30();
-        final float py0 = pose.m11() * y0 + pose.m31();
-        final float px1 = pose.m00() * x1 + pose.m30();
-        final float py1 = pose.m11() * y1 + pose.m31();
+        this.graphics.enableScissor(x0, y0, x1, y1);
+    }
 
-        graphics.enableScissor(
-                Math.round(Math.min(px0, px1)),
-                Math.round(Math.min(py0, py1)),
-                Math.round(Math.max(px0, px1)),
-                Math.round(Math.max(py0, py1))
-        );
-
+    public void disableScissor() {
+        this.graphics.disableScissor();
     }
 
     public void translate(float x, float y, float z) {
-        getPose().translate(x, y, z);
+        this.graphics.pose().translate(x, y);
+        this.pose3D.translate(x, y, 0.0F);
     }
 
     public void scale(float x, float y, float z) {
-        getPose().scale(x, y, z);
+        this.graphics.pose().scale(x, y);
+        this.pose3D.scale(x, y, z);
     }
 
     public void multiply(Axis axis, float degrees) {
-        getPose().mulPose(axis.rotationDegrees(degrees));
+        this.pose3D.mulPose(axis.rotationDegrees(degrees));
+        if (axis == Axis.ZP) {
+            this.graphics.pose().rotate((float)Math.toRadians(degrees));
+        } else if (axis == Axis.ZN) {
+            this.graphics.pose().rotate((float)(-Math.toRadians(degrees)));
+        }
     }
 
+    public void defer(LayerDepth depth, Runnable task) {
+        this.deferred.add(new TooltipContext.Deferred(depth.getZ(), new Matrix3x2f(this.graphics.pose()), task));
+    }
+
+    public void runDeferred(int belowDepth) {
+        if (!this.deferred.isEmpty()) {
+            Iterator<TooltipContext.Deferred> iterator = this.deferred.iterator();
+
+            while (iterator.hasNext()) {
+                TooltipContext.Deferred task = iterator.next();
+                if (task.depth < belowDepth) {
+                    iterator.remove();
+                    this.graphics.pose().pushMatrix();
+
+                    try {
+                        this.graphics.pose().set(task.pose);
+                        task.task.run();
+                    } finally {
+                        this.graphics.pose().popMatrix();
+                    }
+                }
+            }
+        }
+    }
+
+    public void renderItem3D(ItemStack stack, @Nullable LivingEntity owner, @Nullable Level level, int seed) {
+        Gui3D.item(this.graphics, new Matrix4f(this.getPose3D()), stack, owner, level, seed);
+    }
+
+    private record Deferred(int depth, Matrix3x2f pose, Runnable task) {
+    }
 }

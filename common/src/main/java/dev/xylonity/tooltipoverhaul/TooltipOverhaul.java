@@ -1,7 +1,7 @@
 package dev.xylonity.tooltipoverhaul;
 
 import dev.xylonity.tooltipoverhaul.platform.TooltipPlatform;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -14,12 +14,12 @@ public class TooltipOverhaul {
 
     public static final TooltipPlatform PLATFORM = ServiceLoader.load(TooltipPlatform.class).findFirst().orElseThrow();
 
-    public static ResourceLocation rawPathOf(String path) {
-        return ResourceLocation.tryParse(path);
+    public static Identifier rawPathOf(String path) {
+        return Identifier.tryParse(path);
     }
 
-    public static ResourceLocation pathOf(String path) {
-        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
+    public static Identifier pathOf(String path) {
+        return Identifier.fromNamespaceAndPath(MOD_ID, path);
     }
 
 }

@@ -5,12 +5,12 @@ import dev.xylonity.tooltipoverhaul.client.frame.CustomFrameLoader;
 import dev.xylonity.tooltipoverhaul.client.frame.CustomFrameManager;
 import dev.xylonity.tooltipoverhaul.client.frame.CustomFrameSource;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Path;
@@ -24,7 +24,7 @@ public final class FrameSourceScreen extends AbstractConfigScreen {
     private List<Entry> sources = List.of();
     private List<Entry> visibleSources = List.of();
 
-    private ResourceLocation selected = CustomFrameLoader.DEFAULT_SOURCE;
+    private Identifier selected = CustomFrameLoader.DEFAULT_SOURCE;
     private ConfigNavigationList<Entry> list;
 
     private SearchBox search;
@@ -171,7 +171,7 @@ public final class FrameSourceScreen extends AbstractConfigScreen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         restoreGuiRenderState(graphics);
         renderScreenShell(graphics, I18n.get(key("subtitle")));
 
@@ -181,22 +181,22 @@ public final class FrameSourceScreen extends AbstractConfigScreen {
         final int y = listBottom + 16;
         if (entry != null) {
             String origin = entry.source().primary() ? I18n.get(key("user_file")) : I18n.get(key("origin"), entry.source().packName());
-            graphics.drawString(font, font.plainSubstrByWidth(origin, panelWidth - 16), panelX + 8, y, 0xFFCCCCCC, false);
+            graphics.text(font, font.plainSubstrByWidth(origin, panelWidth - 16), panelX + 8, y, 0xFFCCCCCC, false);
 
             String path = TooltipOverhaul.PLATFORM.getConfigPath().toAbsolutePath().normalize().relativize(entry.source().file().toAbsolutePath().normalize()).toString();
-            graphics.drawString(font, font.plainSubstrByWidth(path, panelWidth - 16), panelX + 8, y + 12, 0xFF92929E, false);
+            graphics.text(font, font.plainSubstrByWidth(path, panelWidth - 16), panelX + 8, y + 12, 0xFF92929E, false);
 
             String hint = status.isEmpty() ? I18n.get(key(entry.source().primary() ? "primary_hint" : entry.customized() ? "custom_hint" : "original_hint")) : status;
-            graphics.drawString(font, font.plainSubstrByWidth(hint, panelWidth - 16), panelX + 8, y + 24, failed ? 0xFFFF7777 : 0xFF92929E, false);
+            graphics.text(font, font.plainSubstrByWidth(hint, panelWidth - 16), panelX + 8, y + 24, failed ? 0xFFFF7777 : 0xFF92929E, false);
         }
 
-        super.render(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         if (visibleSources.isEmpty()) {
-            graphics.drawCenteredString(font, Component.translatable("tooltipoverhaul.config.empty_search", query), width / 2, HEADER_HEIGHT + 62, 0xFF999999);
+            graphics.centeredText(font, Component.translatable("tooltipoverhaul.config.empty_search", query), width / 2, HEADER_HEIGHT + 62, 0xFF999999);
         }
 
         if (entry != null && mouseX >= panelX && mouseX < panelX + panelWidth && mouseY >= listBottom + 6 && mouseY < height - 36) {
-            graphics.renderTooltip(font, font.split(Component.literal(entry.source().location() + "\n" + entry.source().file() + (status.isEmpty() ? "" : "\n" + status)), Math.min(420, width - 24)), mouseX, mouseY);
+            graphics.setTooltipForNextFrame(font, font.split(Component.literal(entry.source().location() + "\n" + entry.source().file() + (status.isEmpty() ? "" : "\n" + status)), Math.min(420, width - 24)), mouseX, mouseY);
         }
 
     }

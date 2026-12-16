@@ -7,21 +7,19 @@ import dev.xylonity.tooltipoverhaul.mixin.KeyMappingAccessor;
 import dev.xylonity.tooltipoverhaul.registry.TooltipOverhaulKeyMappings;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TieredItem;
 
 import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public class EquippedContextCalculator {
 
-    public static @Nullable TooltipContext from(GuiGraphics graphics, Font font, int mouseX, int mouseY, ClientTooltipPositioner tooltipPositioner, ItemStack fromStack, int screenWidth, int screenHeight) {
+    public static @Nullable TooltipContext from(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY, ClientTooltipPositioner tooltipPositioner, ItemStack fromStack, int screenWidth, int screenHeight) {
 
         if (!isComparisonRequested()) {
             return null;
@@ -37,20 +35,13 @@ public class EquippedContextCalculator {
         // Armor is compared against the piece currently worn in the matching slot, and weapons and tools (any tiered item, such as swords or axes) are
         // compared against the mainhand item, but only when it is itself a tiered item so the comparison stays weapon-weapon
         ItemStack equippedStack;
-        if (fromStack.getItem() instanceof Equipable equippableStack) {
-            EquipmentSlot slot = equippableStack.getEquipmentSlot();
-            // offhand index collides with the leggings armor index lmao
-            if (slot.getType() != EquipmentSlot.Type.HAND) {
-                equippedStack = player.getInventory().getArmor(slot.getIndex());
-            }
-            else {
-                equippedStack = player.getItemBySlot(slot);
-            }
-
+        final EquipmentSlot slot = ItemKinds.equipmentSlot(fromStack);
+        if (slot != null && slot.getType() != EquipmentSlot.Type.HAND) {
+            equippedStack = player.getItemBySlot(slot);
         }
-        else if (fromStack.getItem() instanceof TieredItem) {
+        else if (ItemKinds.isTiered(fromStack)) {
             equippedStack = player.getMainHandItem();
-            if (!(equippedStack.getItem() instanceof TieredItem)) {
+            if (!ItemKinds.isTiered(equippedStack)) {
                 return null;
             }
 
@@ -77,7 +68,7 @@ public class EquippedContextCalculator {
         }
 
         InputConstants.Key compareKey = ((KeyMappingAccessor) TooltipOverhaulKeyMappings.COMPARE_TOOLTIP).tooltipoverhaul$key();
-        return !compareKey.equals(InputConstants.UNKNOWN) && InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), compareKey.getValue());
+        return !compareKey.equals(InputConstants.UNKNOWN) && InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), compareKey.getValue());
     }
 
 }

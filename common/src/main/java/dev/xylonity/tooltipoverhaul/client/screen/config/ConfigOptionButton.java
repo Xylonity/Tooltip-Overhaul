@@ -1,7 +1,8 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
@@ -62,8 +63,11 @@ final class ConfigOptionButton<T> extends AbstractWidget {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (!active || !visible || button != 0 || !clicked(mouseX, mouseY)) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        final double mouseX = event.x();
+        final double mouseY = event.y();
+        final int button = event.button();
+        if (!active || !visible || button != 0 || !isMouseOver(mouseX, mouseY)) {
             return false;
         }
 
@@ -95,7 +99,7 @@ final class ConfigOptionButton<T> extends AbstractWidget {
     }
 
     @Override
-    protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         final int x0 = getX();
         final int y0 = getY();
         final int width = getWidth();
@@ -118,7 +122,7 @@ final class ConfigOptionButton<T> extends AbstractWidget {
         final int textColor = "inherit".equals(id.apply(value)) ? 0xFF666666 : 0xFFD0D0D0;
         final int contentWidth = client.font.width(text) + iconGap + ConfigIconButton.Icon.EXPAND.width;
         final int contentX = x0 + (width - contentWidth) / 2;
-        graphics.drawString(client.font, text, contentX, y0 + (height - client.font.lineHeight) / 2 + 1, textColor, false);
+        graphics.text(client.font, text, contentX, y0 + (height - client.font.lineHeight) / 2 + 1, textColor, false);
         ConfigIconButton.drawIcon(graphics, ConfigIconButton.Icon.EXPAND, contentX + client.font.width(text) + iconGap, y0 + (height - ConfigIconButton.Icon.EXPAND.height) / 2, textColor);
     }
 

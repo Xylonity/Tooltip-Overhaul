@@ -1,6 +1,7 @@
-#version 150
+#version 330
 
-uniform vec4 ColorModulator;
+#moj_import <minecraft:dynamictransforms.glsl>
+
 in vec4 vertexColor;
 out vec4 fragColor;
 

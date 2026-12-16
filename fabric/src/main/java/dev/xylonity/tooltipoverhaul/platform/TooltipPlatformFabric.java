@@ -8,7 +8,7 @@ import dev.xylonity.tooltipoverhaul.compat.proxy.ScreenTypeProxy;
 import dev.xylonity.tooltipoverhaul.mixin.AbstractContainerScreenMixin;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
@@ -46,7 +46,7 @@ public class TooltipPlatformFabric implements TooltipPlatform {
      * Hovered ItemStack locator. For dedicated mod compatibility, proxies (reflection) are used
      */
     @Override
-    public ItemStack getHoveredItem(GuiGraphics graphics, List<ClientTooltipComponent> components, int mouseX, int mouseY) {
+    public ItemStack getHoveredItem(GuiGraphicsExtractor graphics, List<ClientTooltipComponent> components, int mouseX, int mouseY) {
 
         final Screen screen = Minecraft.getInstance().screen;
 
@@ -65,7 +65,7 @@ public class TooltipPlatformFabric implements TooltipPlatform {
         // Vanilla GUI hovered stack
         if (screen instanceof AbstractContainerScreen<?> container) {
             try {
-                Slot slot = ((AbstractContainerScreenMixin) container).getHoveredSlot();
+                Slot slot = ((AbstractContainerScreenMixin) container).tooltipoverhaul$getHoveredSlot();
                 if (slot != null) {
                     ItemStack stack = slot.getItem();
                     if (!stack.isEmpty()) {

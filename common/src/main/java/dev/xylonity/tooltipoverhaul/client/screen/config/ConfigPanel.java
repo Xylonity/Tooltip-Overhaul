@@ -2,66 +2,51 @@ package dev.xylonity.tooltipoverhaul.client.screen.config;
 
 import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
 import dev.xylonity.tooltipoverhaul.config.wrapper.ConfigEntry;
-import net.minecraft.Util;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.resources.language.I18n;
-import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.Mth;
-
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
+import net.minecraft.util.Util;
 
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
-
-/**
- * Scrollable configuration form
- */
 final class ConfigPanel extends AbstractWidget {
-
     private final List<ConfigEntryRow> allRows = new ArrayList<>();
     private final List<ConfigEntryRow> visibleRows = new ArrayList<>();
-
-    private double scroll = 0;
-    private double targetScroll = 0;
+    private double scroll = 0.0;
+    private double targetScroll = 0.0;
     private boolean draggingScrollbar = false;
     private int dragOffset = 0;
     private ConfigEntryRow focused = null;
     final int accent;
-
     private String query = "";
     private String category = null;
-
     private long revealStart = -1L;
-
     private List<Component> pendingTooltip = null;
     private ConfigEntryRow pendingTooltipRow = null;
     private ConfigEntryRow tooltipRow = null;
-    private long tooltipSince = 0;
+    private long tooltipSince = 0L;
     private int tooltipX;
     private int tooltipY;
-
     private static final int PADDING = 8;
     private static final int CATEGORY_HEIGHT = 18;
-
-    interface SwatchClickListener {
-        void onSwatchClicked(ConfigEntryRow row, int partIndex, int x, int y);
-    }
-
-    private SwatchClickListener swatchClickListener = null;
+    private ConfigPanel.SwatchClickListener swatchClickListener = null;
     private final ConfigModalHost modals;
     private final int screenWidth;
     private final int screenHeight;
 
-    void setSwatchClickListener(SwatchClickListener listener) {
+    void setSwatchClickListener(ConfigPanel.SwatchClickListener listener) {
         this.swatchClickListener = listener;
     }
 
@@ -74,502 +59,473 @@ final class ConfigPanel extends AbstractWidget {
     }
 
     void tickPanel() {
-        ;;
     }
 
     void addEntry(Field field, ConfigEntry configEntry, Object snapshotValue) {
-        allRows.add(new ConfigEntryRow(field, configEntry, snapshotValue, accent, modals, screenWidth, screenHeight, this::applyToFields));
-        visibleRows.add(allRows.get(allRows.size() - 1));
-
-        recalcLayout();
+        this.allRows
+            .add(new ConfigEntryRow(field, configEntry, snapshotValue, this.accent, this.modals, this.screenWidth, this.screenHeight, this::applyToFields));
+        this.visibleRows.add(this.allRows.get(this.allRows.size() - 1));
+        this.recalcLayout();
     }
 
     void setQuery(String query) {
         this.query = query == null ? "" : query;
-        applyFilter();
+        this.applyFilter();
     }
 
     void setCategory(String category) {
         this.category = category;
-        applyFilter();
+        this.applyFilter();
     }
 
     private void applyFilter() {
-        visibleRows.clear();
+        this.visibleRows.clear();
+        boolean searching = !this.query.isBlank();
+        String content = this.query.toLowerCase().replace('_', ' ');
 
-        final boolean searching = !query.isBlank();
-        final String content = query.toLowerCase().replace('_', ' ');
-
-        for (ConfigEntryRow entryRow : allRows) {
+        for (ConfigEntryRow entryRow : this.allRows) {
             if (searching) {
                 if (entryRow.matchesSearch(content)) {
-                    visibleRows.add(entryRow);
+                    this.visibleRows.add(entryRow);
                 }
-
+            } else if (this.category == null || entryRow.categoryKey().equals(this.category)) {
+                this.visibleRows.add(entryRow);
             }
-            else if (category == null || entryRow.categoryKey().equals(category)) {
-                visibleRows.add(entryRow);
-            }
-
         }
 
-        recalcLayout();
-
-        revealStart = -1L;
-        targetScroll = 0;
-        scroll = 0;
+        this.recalcLayout();
+        this.revealStart = -1L;
+        this.targetScroll = 0.0;
+        this.scroll = 0.0;
     }
 
     private boolean showHeaders() {
-        if (!query.isBlank() || category == null) {
-            final Set<String> keys = new HashSet<>();
-            for (ConfigEntryRow entryRow : visibleRows) {
+        if (this.query.isBlank() && this.category != null) {
+            return false;
+        } else {
+            Set<String> keys = new HashSet<>();
+
+            for (ConfigEntryRow entryRow : this.visibleRows) {
                 keys.add(entryRow.categoryKey());
             }
 
             return keys.size() > 1;
         }
-
-        return false;
     }
 
     void applyToFields() {
-        for (ConfigEntryRow entryRow : allRows) {
+        for (ConfigEntryRow entryRow : this.allRows) {
             entryRow.writeToField();
         }
-
     }
 
     void resetAllToDefault() {
-        for (ConfigEntryRow entryRow : allRows) {
+        for (ConfigEntryRow entryRow : this.allRows) {
             entryRow.resetToDefault();
         }
-
     }
 
     int visibleCount() {
-        return visibleRows.size();
+        return this.visibleRows.size();
     }
 
     int countModified() {
         int count = 0;
-        for (ConfigEntryRow entryRow : allRows) {
+
+        for (ConfigEntryRow entryRow : this.allRows) {
             if (entryRow.isModified()) {
                 count++;
             }
-
         }
 
         return count;
     }
 
     private int contentWidth() {
-        return width - 16;
+        return this.width - 16;
     }
 
     private int rowLeft() {
-        return getX() + PADDING;
+        return this.getX() + 8;
     }
 
     private int topPad() {
-        return showHeaders() ? 4 : PADDING;
+        return this.showHeaders() ? 4 : 8;
     }
 
     private void recalcLayout() {
-        final int width = contentWidth();
-        for (ConfigEntryRow entryRow : visibleRows) {
+        int width = this.contentWidth();
+
+        for (ConfigEntryRow entryRow : this.visibleRows) {
             entryRow.recalcHeight(width);
         }
 
-        clampScroll();
+        this.clampScroll();
     }
 
     private int totalContentHeight() {
-        final boolean headers = showHeaders();
-        int height = topPad();
+        boolean headers = this.showHeaders();
+        int height = this.topPad();
         String lastCategory = null;
-        for (int i = 0; i < visibleRows.size(); i++) {
+
+        for (int i = 0; i < this.visibleRows.size(); i++) {
             if (i > 0) {
-                height += ConfigFormEntry.ROW_GAP;
+                height += 4;
             }
 
-            String category = visibleRows.get(i).categoryKey();
+            String category = this.visibleRows.get(i).categoryKey();
             if (headers && !category.equals(lastCategory)) {
-                height += CATEGORY_HEIGHT;
+                height += 18;
             }
 
             lastCategory = category;
-            height += visibleRows.get(i).height;
+            height += this.visibleRows.get(i).height;
         }
 
-        // Bottom margin
-        return height + PADDING;
+        return height + 8;
     }
 
     private boolean scrollable() {
-        return totalContentHeight() > height;
+        return this.totalContentHeight() > this.height;
     }
 
     private void clampScroll() {
-        final double max = Math.max(0, totalContentHeight() - height);
-        targetScroll = Math.max(0, Math.min(max, targetScroll));
-        scroll = Math.max(0, Math.min(max, scroll));
+        double max = Math.max(0, this.totalContentHeight() - this.height);
+        this.targetScroll = Math.max(0.0, Math.min(max, this.targetScroll));
+        this.scroll = Math.max(0.0, Math.min(max, this.scroll));
     }
 
-    @Override
-    protected void renderWidget(GuiGraphics graphics, int mx, int my, float partialTick) {
-        if (!visible) {
-            return;
-        }
-
-        pendingTooltip = null;
-        pendingTooltipRow = null;
-
-        if (!draggingScrollbar && scroll != targetScroll) {
-            final double dragging = targetScroll - scroll;
-            scroll = Math.abs(dragging) < 0.5 ? targetScroll : scroll + dragging * 0.25;
-
-            clampScroll();
-        }
-
-        final int x = getX();
-        final int y = getY();
-        final int addX = x + width;
-        final int addY = y + height;
-        graphics.fill(x, y, addX, addY, 0xFF111111);
-
-        for (int i = 0; i < 4; i++) {
-            graphics.fill(x, y + i, addX, y + i + 1, (Math.max(0, 30 - i * 8)) << 24);
-        }
-
-        graphics.enableScissor(x, y, addX, addY);
-
-        if (visibleRows.isEmpty()) {
-            renderEmptyState(graphics, x, y, addY);
-        }
-
-        final boolean headers = showHeaders();
-        final long now = Util.getMillis();
-        if (revealStart < 0L) {
-            revealStart = now;
-        }
-
-        final int rowLength = rowLeft();
-        final int rowWidth = contentWidth();
-        int categoryY = y + topPad() - (int) scroll;
-        String lastCategory = null;
-
-        for (int i = 0; i < visibleRows.size(); i++) {
-            ConfigEntryRow row = visibleRows.get(i);
-            if (i > 0) {
-                categoryY += ConfigFormEntry.ROW_GAP;
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mx, int my, float partialTick) {
+        if (this.visible) {
+            this.pendingTooltip = null;
+            this.pendingTooltipRow = null;
+            if (!this.draggingScrollbar && this.scroll != this.targetScroll) {
+                double dragging = this.targetScroll - this.scroll;
+                this.scroll = Math.abs(dragging) < 0.5 ? this.targetScroll : this.scroll + dragging * 0.25;
+                this.clampScroll();
             }
 
-            String category = row.categoryKey();
-            final float entrance = AnimationUtils.easeOutCubic(Mth.clamp((now - revealStart - Math.min(i, 12) * 35L) / 170f, 0f, 1f));
-            if (headers && !category.equals(lastCategory)) {
-                if (categoryY + CATEGORY_HEIGHT >= y && categoryY <= addY) {
-                    renderCategoryHeader(graphics, categoryLabel(category), rowLength, categoryY, rowWidth, entrance);
+            int x = this.getX();
+            int y = this.getY();
+            int addX = x + this.width;
+            int addY = y + this.height;
+            graphics.fill(x, y, addX, addY, -15658735);
+
+            for (int i = 0; i < 4; i++) {
+                graphics.fill(x, y + i, addX, y + i + 1, Math.max(0, 30 - i * 8) << 24);
+            }
+
+            graphics.enableScissor(x, y, addX, addY);
+            if (this.visibleRows.isEmpty()) {
+                this.renderEmptyState(graphics, x, y, addY);
+            }
+
+            boolean headers = this.showHeaders();
+            long now = Util.getMillis();
+            if (this.revealStart < 0L) {
+                this.revealStart = now;
+            }
+
+            int rowLength = this.rowLeft();
+            int rowWidth = this.contentWidth();
+            int categoryY = y + this.topPad() - (int)this.scroll;
+            String lastCategory = null;
+
+            for (int i = 0; i < this.visibleRows.size(); i++) {
+                ConfigEntryRow row = this.visibleRows.get(i);
+                if (i > 0) {
+                    categoryY += 4;
                 }
 
-                categoryY += CATEGORY_HEIGHT;
-            }
+                String category = row.categoryKey();
+                float entrance = AnimationUtils.easeOutCubic(Mth.clamp((float)(now - this.revealStart - Math.min(i, 12) * 35L) / 170.0F, 0.0F, 1.0F));
+                if (headers && !category.equals(lastCategory)) {
+                    if (categoryY + 18 >= y && categoryY <= addY) {
+                        this.renderCategoryHeader(graphics, ConfigScreenStyle.categoryLabel(category), rowLength, categoryY, rowWidth, entrance);
+                    }
 
-            lastCategory = category;
-
-            final int rowH = row.height;
-            if (categoryY + rowH >= y && categoryY <= addY) {
-                final boolean inPanel = mx >= x && mx <= addX && my >= y && my <= addY;
-                final boolean hovered = inPanel && mx >= rowLength && mx <= rowLength + rowWidth && my >= categoryY && my <= categoryY + rowH;
-
-                row.render(graphics, i, categoryY, rowLength, rowWidth, mx, my, hovered, entrance, partialTick);
-
-                if (hovered) {
-                    captureTooltip(row, mx, my, rowLength, rowWidth);
+                    categoryY += 18;
                 }
 
+                lastCategory = category;
+                int rowH = row.height;
+                if (categoryY + rowH >= y && categoryY <= addY) {
+                    boolean inPanel = mx >= x && mx <= addX && my >= y && my <= addY;
+                    boolean hovered = inPanel && mx >= rowLength && mx <= rowLength + rowWidth && my >= categoryY && my <= categoryY + rowH;
+                    row.render(graphics, i, categoryY, rowLength, rowWidth, mx, my, hovered, entrance, partialTick);
+                    if (hovered) {
+                        this.captureTooltip(row, mx, my, rowLength, rowWidth);
+                    }
+                } else {
+                    row.hoverStart = 0L;
+                }
+
+                categoryY += rowH;
             }
-            else {
-                row.hoverStart = 0;
+
+            graphics.disableScissor();
+            if (this.pendingTooltipRow != this.tooltipRow) {
+                this.tooltipRow = this.pendingTooltipRow;
+                this.tooltipSince = Util.getMillis();
             }
 
-            categoryY += rowH;
+            this.renderEdgeFades(graphics, x, y, addX, addY);
+            ConfigScreenStyle.drawNotchedBorder(graphics, x, y, addX, addY, -14803422);
+            this.renderScrollbar(graphics, mx, my);
         }
-
-        graphics.disableScissor();
-
-        if (pendingTooltipRow != tooltipRow) {
-            tooltipRow = pendingTooltipRow;
-            tooltipSince = Util.getMillis();
-        }
-
-        renderEdgeFades(graphics, x, y, addX, addY);
-
-        drawNotchedBorder(graphics, x, y, addX, addY, 0xFF1E1E22);
-
-        renderScrollbar(graphics, mx, my);
     }
 
-    private void renderEdgeFades(GuiGraphics graphics, int x, int y, int addX, int addY) {
-        final double maxScroll = Math.max(0, totalContentHeight() - height);
-
-        if (scroll > 1) {
+    private void renderEdgeFades(GuiGraphicsExtractor graphics, int x, int y, int addX, int addY) {
+        double maxScroll = Math.max(0, this.totalContentHeight() - this.height);
+        if (this.scroll > 1.0) {
             for (int i = 0; i < 10; i++) {
-                final float fade = 1f - i / 10f;
-                graphics.fill(x, y + i, addX - 4, y + i + 1, ((int) (0xD0 * fade * fade) << 24) | 0x111111);
+                float fade = 1.0F - i / 10.0F;
+                graphics.fill(x, y + i, addX - 4, y + i + 1, (int)(208.0F * fade * fade) << 24 | 1118481);
             }
-
         }
 
-        if (scroll < maxScroll - 1) {
+        if (this.scroll < maxScroll - 1.0) {
             for (int i = 0; i < 10; i++) {
-                final float fade = 1f - i / 10f;
-                graphics.fill(x, addY - 1 - i, addX - 4, addY - i, ((int) (0xD0 * fade * fade) << 24) | 0x111111);
+                float fade = 1.0F - i / 10.0F;
+                graphics.fill(x, addY - 1 - i, addX - 4, addY - i, (int)(208.0F * fade * fade) << 24 | 1118481);
             }
-
         }
-
     }
 
-    private void renderEmptyState(GuiGraphics graphics, int x, int y, int addY) {
-        final Minecraft minecraft = Minecraft.getInstance();
-        final String text = query.isBlank() ? I18n.get("tooltipoverhaul.config.empty") : I18n.get("tooltipoverhaul.config.empty_search", query);
-        final int textY = y + (addY - y - minecraft.font.lineHeight) / 2;
-
-        graphics.drawString(minecraft.font, text, x + (width - minecraft.font.width(text)) / 2, textY, 0xFF4A4A4A, false);
+    private void renderEmptyState(GuiGraphicsExtractor graphics, int x, int y, int addY) {
+        Minecraft minecraft = Minecraft.getInstance();
+        String text = this.query.isBlank()
+            ? I18n.get("tooltipoverhaul.config.empty", new Object[0])
+            : I18n.get("tooltipoverhaul.config.empty_search", new Object[]{this.query});
+        int textY = y + (addY - y - 9) / 2;
+        graphics.text(minecraft.font, text, x + (this.width - minecraft.font.width(text)) / 2, textY, -11908534, false);
     }
 
     private void captureTooltip(ConfigEntryRow row, int mx, int my, int rowLeft, int rowWidth) {
         if (row.swatchHovered) {
-            pendingTooltip = List.of(Component.translatable("tooltipoverhaul.config.swatch_hint"));
-            pendingTooltipRow = row;
-            tooltipX = mx;
-            tooltipY = my;
-            return;
-        }
-
-        if (mx > rowLeft + rowWidth - row.widget.getWidth() - 30) {
-            if (row.hoverStart == 0) {
+            this.pendingTooltip = List.of(Component.translatable("tooltipoverhaul.config.swatch_hint"));
+            this.pendingTooltipRow = row;
+            this.tooltipX = mx;
+            this.tooltipY = my;
+        } else if (mx > rowLeft + rowWidth - row.widget.getWidth() - 30) {
+            if (row.hoverStart == 0L) {
+                row.hoverStart = Util.getMillis();
+            }
+        } else {
+            if (row.hoverStart == 0L) {
                 row.hoverStart = Util.getMillis();
             }
 
-            return;
+            if (Util.getMillis() - row.hoverStart >= 450L) {
+                List<Component> lines = row.tooltipLines();
+                if (!lines.isEmpty()) {
+                    this.pendingTooltip = lines;
+                    this.pendingTooltipRow = row;
+                    this.tooltipX = mx;
+                    this.tooltipY = my;
+                }
+            }
         }
-
-        if (row.hoverStart == 0) {
-            row.hoverStart = Util.getMillis();
-        }
-
-        if (Util.getMillis() - row.hoverStart < 450) {
-            return;
-        }
-
-        final List<Component> lines = row.tooltipLines();
-        if (!lines.isEmpty()) {
-            pendingTooltip = lines;
-            pendingTooltipRow = row;
-            tooltipX = mx;
-            tooltipY = my;
-        }
-
     }
 
-    void renderPendingTooltip(GuiGraphics graphics, Font font, int screenWidth, int screenHeight) {
-        if (pendingTooltip == null || pendingTooltip.isEmpty()) {
-            return;
-        }
+    void renderPendingTooltip(GuiGraphicsExtractor graphics, Font font, int screenWidth, int screenHeight) {
+        if (this.pendingTooltip != null && !this.pendingTooltip.isEmpty()) {
+            float fade = AnimationUtils.easeOutQuad(Mth.clamp((float)(Util.getMillis() - this.tooltipSince) / 120.0F, 0.0F, 1.0F));
+            int maxTextWidth = 200;
+            List<FormattedCharSequence> wrapped = new ArrayList<>();
 
-        final float fade = AnimationUtils.easeOutQuad(Mth.clamp((Util.getMillis() - tooltipSince) / 120f, 0f, 1f));
-        final int maxTextWidth = 200;
-        final List<FormattedCharSequence> wrapped = new ArrayList<>();
-        for (Component line : pendingTooltip) {
-            wrapped.addAll(font.split(line, maxTextWidth));
-        }
+            for (Component line : this.pendingTooltip) {
+                wrapped.addAll(font.split(line, 200));
+            }
 
-        ConfigTooltipRenderer.render(graphics, font, List.of(new ConfigTooltipRenderer.Section(wrapped, 0xDDDDDD)), tooltipX, tooltipY, screenWidth, screenHeight, 4, accent, fade);
+            ConfigTooltipRenderer.render(
+                graphics,
+                font,
+                List.of(new ConfigTooltipRenderer.Section(wrapped, 14540253)),
+                this.tooltipX,
+                this.tooltipY,
+                screenWidth,
+                screenHeight,
+                4,
+                this.accent,
+                fade
+            );
+        }
     }
 
-    private void renderCategoryHeader(GuiGraphics graphics, String category, int x, int y, int width, float entrance) {
-        final int slide = Math.round((1f - entrance) * 16f);
-        renderSectionHeader(graphics, Minecraft.getInstance().font, category, x + slide, y,
-                width, accent, Math.round(0xFF * entrance));
+    private void renderCategoryHeader(GuiGraphicsExtractor graphics, String category, int x, int y, int width, float entrance) {
+        int slide = Math.round((1.0F - entrance) * 16.0F);
+        ConfigScreenStyle.renderSectionHeader(graphics, Minecraft.getInstance().font, category, x + slide, y, width, this.accent, Math.round(255.0F * entrance));
     }
 
-    private void renderScrollbar(GuiGraphics graphics, int mx, int my) {
-        if (!scrollable()) {
-            return;
+    private void renderScrollbar(GuiGraphicsExtractor graphics, int mx, int my) {
+        if (this.scrollable()) {
+            ConfigScroll.render(graphics, this.getX() + this.width, this.scrollbarGeometry(), this.accent, mx, my, this.draggingScrollbar);
         }
-
-        ConfigScroll.render(graphics, getX() + width, scrollbarGeometry(), accent, mx, my, draggingScrollbar);
     }
 
     private ConfigScroll.Geometry scrollbarGeometry() {
-        return ConfigScroll.fromContent(getY(), getY() + height, totalContentHeight(), scroll);
+        return ConfigScroll.fromContent(this.getY(), this.getY() + this.height, this.totalContentHeight(), this.scroll);
     }
 
-    @Override
     public boolean mouseScrolled(double mx, double my, double deltaX, double delta) {
-        if (!visible || !isIn(mx, my) || !scrollable()) {
+        if (this.visible && this.isIn(mx, my) && this.scrollable()) {
+            this.draggingScrollbar = false;
+            this.targetScroll -= delta * 24.0;
+            this.clampScroll();
+            return true;
+        } else {
             return false;
         }
-
-        draggingScrollbar = false;
-        targetScroll -= delta * 24.0;
-
-        clampScroll();
-
-        return true;
     }
 
-    @Override
-    public boolean mouseClicked(double mx, double my, int button) {
-        if (!visible || !active || !isIn(mx, my)) {
-            return false;
-        }
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mx = event.x();
+        double my = event.y();
+        int button = event.button();
+        if (this.visible && this.active && this.isIn(mx, my)) {
+            if (this.scrollable()) {
+                int tx = this.getX() + this.width - 6;
+                if (mx >= tx) {
+                    ConfigScroll.Geometry bar = this.scrollbarGeometry();
+                    double maximum = Math.max(1, this.totalContentHeight() - this.height);
+                    if (my >= bar.thumbTop() && my <= bar.thumbTop() + bar.thumbHeight()) {
+                        this.draggingScrollbar = true;
+                        this.dragOffset = (int)my - bar.thumbTop();
+                    } else {
+                        this.targetScroll = ConfigScroll.valueFromMouse(my, bar, maximum);
+                        this.scroll = this.targetScroll;
+                        this.clampScroll();
+                    }
 
-        if (scrollable()) {
-            final int tx = getX() + width - 6;
-            if (mx >= tx) {
-                ConfigScroll.Geometry bar = scrollbarGeometry();
-                final double maximum = Math.max(1, totalContentHeight() - height);
-                if (my >= bar.thumbTop() && my <= bar.thumbTop() + bar.thumbHeight()) {
-                    draggingScrollbar = true;
-                    dragOffset = (int) my - bar.thumbTop();
+                    return true;
                 }
-                else {
-                    targetScroll = ConfigScroll.valueFromMouse(my, bar, maximum);
-                    scroll = targetScroll;
+            }
 
-                    clampScroll();
+            boolean headers = this.showHeaders();
+            int contentY = this.getY() + this.topPad() - (int)this.scroll;
+            String lastCategory = null;
+
+            for (int i = 0; i < this.visibleRows.size(); i++) {
+                ConfigEntryRow row = this.visibleRows.get(i);
+                if (i > 0) {
+                    contentY += 4;
                 }
 
-                return true;
-            }
+                String category = row.categoryKey();
+                if (headers && !category.equals(lastCategory)) {
+                    contentY += 18;
+                }
 
-        }
+                lastCategory = category;
+                if (my >= contentY && my <= contentY + row.height && mx >= this.rowLeft() && mx <= this.rowLeft() + this.contentWidth()) {
+                    for (int[] hit : row.swatchHits) {
+                        if (button == 0 && mx >= hit[0] && mx < hit[0] + hit[3] && my >= hit[1] && my < hit[1] + hit[3]) {
+                            this.clearFocused();
+                            if (this.swatchClickListener != null) {
+                                this.swatchClickListener.onSwatchClicked(row, hit[2], (int)mx, (int)my);
+                            }
 
-        final boolean headers = showHeaders();
-        int contentY = getY() + topPad() - (int) scroll;
-        String lastCategory = null;
-        for (int i = 0; i < visibleRows.size(); i++) {
-            final ConfigEntryRow row = visibleRows.get(i);
-            if (i > 0) {
-                contentY += ConfigFormEntry.ROW_GAP;
-            }
-
-            final String category = row.categoryKey();
-            if (headers && !category.equals(lastCategory)) {
-                contentY += CATEGORY_HEIGHT;
-            }
-
-            lastCategory = category;
-            if (my >= contentY && my <= contentY + row.height && mx >= rowLeft() && mx <= rowLeft() + contentWidth()) {
-                for (int[] hit : row.swatchHits) {
-                    if (button == 0 && mx >= hit[0] && mx < hit[0] + hit[3] && my >= hit[1] && my < hit[1] + hit[3]) {
-                        clearFocused();
-                        if (swatchClickListener != null) {
-                            swatchClickListener.onSwatchClicked(row, hit[2], (int) mx, (int) my);
+                            return true;
                         }
+                    }
 
+                    if (row.clickedReset(mx, my, button, this.rowLeft(), contentY, this.contentWidth())) {
+                        this.clearFocused();
                         return true;
                     }
 
-                }
+                    if (row.mouseClicked(event, doubleClick)) {
+                        this.setFocusedRow(row);
+                        return true;
+                    }
 
-                if (row.clickedReset(mx, my, button, rowLeft(), contentY, contentWidth())) {
-                    clearFocused();
+                    this.clearFocused();
                     return true;
                 }
 
-                if (row.mouseClicked(mx, my, button)) {
-                    setFocusedRow(row);
-                    return true;
-                }
-
-                clearFocused();
-
-                return true;
+                contentY += row.height;
             }
 
-            contentY += row.height;
+            this.clearFocused();
+            return false;
+        } else {
+            return false;
         }
-
-        clearFocused();
-
-        return false;
     }
 
-    @Override
-    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
-        if (draggingScrollbar && scrollable()) {
-            final ConfigScroll.Geometry bar = scrollbarGeometry();
-            if (bar == null || bar.span() <= 0) {
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        double mx = event.x();
+        double my = event.y();
+        int button = event.button();
+        if (this.draggingScrollbar && this.scrollable()) {
+            ConfigScroll.Geometry bar = this.scrollbarGeometry();
+            if (bar != null && bar.span() > 0) {
+                this.targetScroll = ConfigScroll.valueFromDrag(my, this.dragOffset, bar, Math.max(1, this.totalContentHeight() - this.height));
+                this.scroll = this.targetScroll;
+                this.clampScroll();
+                return true;
+            } else {
                 return true;
             }
-
-            targetScroll = ConfigScroll.valueFromDrag(my, dragOffset, bar, Math.max(1, totalContentHeight() - height));
-            scroll = targetScroll;
-
-            clampScroll();
-
-            return true;
+        } else {
+            return this.focused != null && this.focused.mouseDragged(event, dx, dy);
         }
-
-        return focused != null && focused.mouseDragged(mx, my, button, dx, dy);
     }
 
-    @Override
-    public boolean mouseReleased(double mx, double my, int button) {
-        if (draggingScrollbar) {
-            draggingScrollbar = false;
-
+    public boolean mouseReleased(MouseButtonEvent event) {
+        double mx = event.x();
+        double my = event.y();
+        int button = event.button();
+        if (this.draggingScrollbar) {
+            this.draggingScrollbar = false;
             return true;
+        } else {
+            return this.focused != null && this.focused.mouseReleased(event);
         }
-
-        return focused != null && focused.mouseReleased(mx, my, button);
     }
 
-    @Override
-    public boolean keyPressed(int key, int scanCode, int modifiers) {
-        return (focused != null && focused.keyPressed(key, scanCode, modifiers)) || super.keyPressed(key, scanCode, modifiers);
+    public boolean keyPressed(KeyEvent event) {
+        int key = event.key();
+        int scanCode = event.scancode();
+        int modifiers = event.modifiers();
+        return this.focused != null && this.focused.keyPressed(event) || super.keyPressed(event);
     }
 
-    @Override
-    public boolean charTyped(char character, int modifiers) {
-        return (focused != null && focused.charTyped(character, modifiers)) || super.charTyped(character, modifiers);
+    public boolean charTyped(CharacterEvent event) {
+        char character = (char)event.codepoint();
+        int modifiers = 0;
+        return this.focused != null && this.focused.charTyped(event) || super.charTyped(event);
     }
 
     private boolean isIn(double mx, double my) {
-        return mx >= getX() && mx <= getX() + width && my >= getY() && my <= getY() + height;
+        return mx >= this.getX() && mx <= this.getX() + this.width && my >= this.getY() && my <= this.getY() + this.height;
     }
 
     private void clearFocused() {
-        if (focused != null) {
-            focused.setFocused(false);
-            focused = null;
+        if (this.focused != null) {
+            this.focused.setFocused(false);
+            this.focused = null;
         }
-
     }
 
     private void setFocusedRow(ConfigEntryRow entryRow) {
-        if (focused == entryRow) {
-            return;
-        }
+        if (this.focused != entryRow) {
+            if (this.focused != null) {
+                this.focused.setFocused(false);
+            }
 
-        if (focused != null) {
-            focused.setFocused(false);
+            this.focused = entryRow;
+            if (entryRow != null) {
+                entryRow.setFocused(true);
+            }
         }
-
-        focused = entryRow;
-        if (entryRow != null) {
-            entryRow.setFocused(true);
-        }
-
     }
 
-    @Override
     protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
-        ;;
     }
 
+    interface SwatchClickListener {
+        void onSwatchClicked(ConfigEntryRow var1, int var2, int var3, int var4);
+    }
 }

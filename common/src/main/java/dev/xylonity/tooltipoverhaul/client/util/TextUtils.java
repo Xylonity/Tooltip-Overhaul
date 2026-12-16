@@ -118,7 +118,7 @@ public class TextUtils {
                 result = new ArrayList<>(components.subList(0, i));
             }
 
-            for (FormattedCharSequence line : font.split(toText(((ClientTextTooltipAccessor) text).getText()), limit)) {
+            for (FormattedCharSequence line : font.split(toText(((ClientTextTooltipAccessor) text).tooltipoverhaul$getText()), limit)) {
                 result.add(ClientTooltipComponent.create(line));
             }
 

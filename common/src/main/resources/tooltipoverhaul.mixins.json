@@ -2,18 +2,19 @@
   "required": true,
   "minVersion": "0.8",
   "package": "dev.xylonity.tooltipoverhaul.mixin",
-  "refmap": "${mod_id}.refmap.json",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "mixins": [],
   "client": [
     "AbstractContainerScreenMixin",
-    "BypassHoverGuiCullingMixin",
     "ClientTextTooltipAccessor",
     "EditBoxScrollFixMixin",
+    "GuiGraphicsExtractorAccessMixin",
     "GuiGraphicsItemMixin",
     "GuiGraphicsItemTooltipMixin",
-    "GuiGraphicsMixin",
-    "ItemRendererCacheMixin",
+    "GuiItemRenderStateMixin",
+    "GuiRenderStateMixin",
+    "GuiRendererMixin",
+    "GuiTextRenderStateMixin",
     "KeyMappingAccessor",
     "KeyboardHandlerMixin",
     "MinecraftMixin",
@@ -24,5 +25,8 @@
   "server": [],
   "injectors": {
     "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
   }
 }

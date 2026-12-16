@@ -1,169 +1,116 @@
 package dev.xylonity.tooltipoverhaul.client.style.effect.internal;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.VertexBuffer;
 import dev.xylonity.tooltipoverhaul.client.layout.TooltipLayout;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
+import dev.xylonity.tooltipoverhaul.client.render.gui.GuiMesh;
 import dev.xylonity.tooltipoverhaul.client.util.Constants;
-import net.minecraft.world.phys.Vec2;
-import net.minecraft.client.renderer.ShaderInstance;
-import org.joml.Matrix4f;
-
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.world.phys.Vec2;
 
 public final class EffectClip {
-
     private final TooltipContext context;
-    private final List<Rect> regions = new ArrayList<>();
-
-    private final Rect bounds;
+    private final List<EffectClip.Rect> regions = new ArrayList<>();
+    private final EffectClip.Rect bounds;
 
     public EffectClip(TooltipContext context, Vec2 position) {
         this.context = context;
-        final int x = (int) position.x;
-        final int y = (int) position.y;
-        final Rect main = new Rect(x - context.getPaddingX() - 1, y - context.getPaddingY(), x + (int) context.getTooltipSize().x + context.getPaddingX(), y + (int) context.getTooltipSize().y + context.getPaddingY());
-
-        add(main);
-
+        int x = (int)position.x;
+        int y = (int)position.y;
+        EffectClip.Rect main = new EffectClip.Rect(
+            x - context.getPaddingX() - 1,
+            y - context.getPaddingY(),
+            x + (int)context.getTooltipSize().x + context.getPaddingX(),
+            y + (int)context.getTooltipSize().y + context.getPaddingY()
+        );
+        this.add(main);
         if (context.getLayoutStyle() == TooltipLayout.Style.BADGE) {
-            final int iconX = x + TooltipLayout.iconX(context);
-            final int iconY = y + TooltipLayout.iconY(context);
-            final int size = Constants.getIconSize(context);
-
-            addOutside(new Rect(iconX, iconY - 1, iconX + size, iconY), main);
-            addOutside(new Rect(iconX - 1, iconY, iconX + size + 1, iconY + size), main);
-            addOutside(new Rect(iconX, iconY + size, iconX + size, iconY + size + 1), main);
+            int iconX = x + TooltipLayout.iconX(context);
+            int iconY = y + TooltipLayout.iconY(context);
+            int size = Constants.getIconSize(context);
+            this.addOutside(new EffectClip.Rect(iconX, iconY - 1, iconX + size, iconY), main);
+            this.addOutside(new EffectClip.Rect(iconX - 1, iconY, iconX + size + 1, iconY + size), main);
+            this.addOutside(new EffectClip.Rect(iconX, iconY + size, iconX + size, iconY + size + 1), main);
         }
 
-        int left = main.left, top = main.top, right = main.right, bottom = main.bottom;
-        for (final Rect region : regions) {
+        int left = main.left;
+        int top = main.top;
+        int right = main.right;
+        int bottom = main.bottom;
+
+        for (EffectClip.Rect region : this.regions) {
             left = Math.min(left, region.left);
             top = Math.min(top, region.top);
             right = Math.max(right, region.right);
             bottom = Math.max(bottom, region.bottom);
         }
 
-        bounds = new Rect(left, top, right, bottom);
+        this.bounds = new EffectClip.Rect(left, top, right, bottom);
     }
 
-    private void add(Rect rect) {
+    private void add(EffectClip.Rect rect) {
         if (rect.right > rect.left && rect.bottom > rect.top) {
-            regions.add(rect);
+            this.regions.add(rect);
         }
-
     }
 
-    private void addOutside(Rect rect, Rect main) {
-        final int left = Math.max(rect.left, main.left);
-        final int right = Math.min(rect.right, main.right);
-        final int top = Math.max(rect.top, main.top);
-        final int bottom = Math.min(rect.bottom, main.bottom);
-        if (left >= right || top >= bottom) {
-            add(rect);
-            return;
+    private void addOutside(EffectClip.Rect rect, EffectClip.Rect main) {
+        int left = Math.max(rect.left, main.left);
+        int right = Math.min(rect.right, main.right);
+        int top = Math.max(rect.top, main.top);
+        int bottom = Math.min(rect.bottom, main.bottom);
+        if (left < right && top < bottom) {
+            this.add(new EffectClip.Rect(rect.left, rect.top, rect.right, top));
+            this.add(new EffectClip.Rect(rect.left, bottom, rect.right, rect.bottom));
+            this.add(new EffectClip.Rect(rect.left, top, left, bottom));
+            this.add(new EffectClip.Rect(right, top, rect.right, bottom));
+        } else {
+            this.add(rect);
         }
-
-        add(new Rect(rect.left, rect.top, rect.right, top));
-        add(new Rect(rect.left, bottom, rect.right, rect.bottom));
-        add(new Rect(rect.left, top, left, bottom));
-        add(new Rect(right, top, rect.right, bottom));
     }
 
     public int left() {
-        return bounds.left;
+        return this.bounds.left;
     }
 
     public int top() {
-        return bounds.top;
+        return this.bounds.top;
     }
 
     public int width() {
-        return bounds.right - bounds.left;
+        return this.bounds.right - this.bounds.left;
     }
 
     public int height() {
-        return bounds.bottom - bounds.top;
+        return this.bounds.bottom - this.bounds.top;
     }
 
     public boolean hasExtension() {
-        return regions.size() > 1;
+        return this.regions.size() > 1;
     }
 
-    public void draw(VertexBuffer buffer, Matrix4f modelView, ShaderInstance shader) {
-        try {
-            for (final Rect region : regions) {
-                context.enableScissor(region.left, region.top, region.right, region.bottom);
-                try {
-                    RenderSystem.disableDepthTest();
-                    buffer.bind();
-                    buffer.drawWithShader(modelView, RenderSystem.getProjectionMatrix(), shader);
-                }
-                finally {
-                    context.getGraphics().disableScissor();
-                }
+    public List<ScreenRectangle> screenRegions(TooltipContext context) {
+        List<ScreenRectangle> rectangles = new ArrayList<>(this.regions.size());
 
-            }
-
-        }
-        finally {
-            VertexBuffer.unbind();
+        for (EffectClip.Rect region : this.regions) {
+            rectangles.add(
+                new ScreenRectangle(region.left, region.top, region.right - region.left, region.bottom - region.top)
+                    .transformAxisAligned(context.getGraphics().pose())
+            );
         }
 
+        return rectangles;
     }
 
-    public void draw(MeshData mesh) {
-        if (mesh == null) {
-            return;
-        }
-
-        final VertexBuffer buffer = mesh.drawState().format().getImmediateDrawVertexBuffer();
-        boolean uploaded = false;
-        try {
-            for (final Rect region : regions) {
-                context.enableScissor(region.left, region.top, region.right, region.bottom);
-                try {
-                    RenderSystem.disableDepthTest();
-                    if (!uploaded) {
-                        uploaded = true;
-                        BufferUploader.drawWithShader(mesh);
-                    }
-                    else {
-                        buffer.bind();
-                        buffer.drawWithShader(RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(), RenderSystem.getShader());
-                    }
-
-                }
-                finally {
-                    context.getGraphics().disableScissor();
-                }
-
+    public void draw(GuiMesh mesh) {
+        if (!mesh.isEmpty()) {
+            for (ScreenRectangle region : this.screenRegions(this.context)) {
+                mesh.submit(region);
             }
-
         }
-        finally {
-            if (!uploaded) {
-                mesh.close();
-            }
-
-            if (hasExtension()) {
-                VertexBuffer.unbind();
-            }
-
-        }
-
     }
 
-    private record Rect(
-            int left,
-            int top,
-            int right,
-            int bottom
-    ) {
-        ;;
+    private record Rect(int left, int top, int right, int bottom) {
     }
-
 }

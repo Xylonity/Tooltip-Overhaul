@@ -1,7 +1,7 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.FormattedCharSequence;
 
 import java.util.List;
@@ -14,7 +14,7 @@ import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.*;
  */
 final class ConfigTooltipRenderer {
 
-    static void render(GuiGraphics graphics, Font font, List<Section> sections, int mouseX, int mouseY, int screenWidth, int screenHeight, int minimumY, int accent, float fade) {
+    static void render(GuiGraphicsExtractor graphics, Font font, List<Section> sections, int mouseX, int mouseY, int screenWidth, int screenHeight, int minimumY, int accent, float fade) {
         final List<Section> visible = sections.stream().filter(section -> !section.lines().isEmpty()).toList();
         if (visible.isEmpty()) {
             return;
@@ -48,9 +48,9 @@ final class ConfigTooltipRenderer {
 
         y = Math.min(y, screenHeight - 4 - boxHeight);
 
-        graphics.pose().pushPose();
+        graphics.pose().pushMatrix();
 
-        graphics.pose().translate(0, (1f - fade) * 3f, 400);
+        graphics.pose().translate(0, (1f - fade) * 3f);
         drawCard(graphics, x, y, x + boxWidth, y + boxHeight, ((int) (0xF2 * fade) << 24) | 0x121214, withAlpha(mixRgb(0x2E2E32, dimAccent(accent), 0.4f), alpha));
 
         int lineY = y + paddingY;
@@ -61,13 +61,13 @@ final class ConfigTooltipRenderer {
             }
 
             for (FormattedCharSequence line : section.lines()) {
-                graphics.drawString(font, line, x + paddingX, lineY, withAlpha(section.color(), alpha), false);
+                graphics.text(font, line, x + paddingX, lineY, withAlpha(section.color(), alpha), false);
                 lineY += font.lineHeight + 1;
             }
 
         }
 
-        graphics.pose().popPose();
+        graphics.pose().popMatrix();
     }
 
     record Section(

@@ -3,18 +3,17 @@ package dev.xylonity.tooltipoverhaul.client.frame;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
 import dev.xylonity.tooltipoverhaul.client.style.effect.internal.EffectSettings;
 import dev.xylonity.tooltipoverhaul.client.util.ColorUtils;
+import dev.xylonity.tooltipoverhaul.client.util.ItemKinds;
 import dev.xylonity.tooltipoverhaul.client.util.Palette;
 import dev.xylonity.tooltipoverhaul.config.TooltipsConfig;
 import dev.xylonity.tooltipoverhaul.config.parser.ConfigColorParser;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
-import net.minecraft.world.item.TieredItem;
 
 import java.util.Arrays;
 import java.util.List;
@@ -312,12 +311,12 @@ public record CustomFrameData(
         return specialEffect.orElse(TooltipsConfig.EFFECTS);
     }
 
-    public List<ResourceLocation> getItemLocations() {
-        return items.stream().map(ResourceLocation::parse).collect(Collectors.toList());
+    public List<Identifier> getItemLocations() {
+        return items.stream().map(Identifier::parse).collect(Collectors.toList());
     }
 
     public List<TagKey<Item>> getTagKeys() {
-        return tags.stream().map(name -> TagKey.create(Registries.ITEM, ResourceLocation.parse(name))).collect(Collectors.toList());
+        return tags.stream().map(name -> TagKey.create(Registries.ITEM, Identifier.parse(name))).collect(Collectors.toList());
     }
 
     public boolean matches(ItemStack stack) {
@@ -333,7 +332,7 @@ public record CustomFrameData(
             return 0;
         }
 
-        final ResourceLocation key = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        final Identifier key = BuiltInRegistries.ITEM.getKey(stack.getItem());
         if (items.contains(key.toString())) {
             return 4;
         }
@@ -438,8 +437,8 @@ public record CustomFrameData(
             return false;
         }
 
-        return showSecondPanel.orElseGet(() -> stack.getItem() instanceof ArmorItem ? TooltipsConfig.ARMOR_ITEMS_RENDERER
-                : stack.getItem() instanceof TieredItem && TooltipsConfig.TIERED_ITEMS_RENDERER);
+        return showSecondPanel.orElseGet(() -> ItemKinds.isArmor(stack) ? TooltipsConfig.ARMOR_ITEMS_RENDERER
+                : ItemKinds.isTiered(stack) && TooltipsConfig.TIERED_ITEMS_RENDERER);
     }
 
     public boolean hasCustomColorItemRating() {

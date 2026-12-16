@@ -5,7 +5,7 @@ import dev.xylonity.tooltipoverhaul.client.style.animation.TooltipAnimator;
 import dev.xylonity.tooltipoverhaul.client.util.TooltipScrollState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.world.item.ItemStack;
@@ -91,7 +91,7 @@ public final class TooltipAnimationState {
         TooltipScrollState.reset();
     }
 
-    public static void tick(GuiGraphics graphics) {
+    public static void tick(GuiGraphicsExtractor graphics) {
         frameCounter++;
 
         if (font == null || positioner == null || stack == null || components == null || components.isEmpty()) {

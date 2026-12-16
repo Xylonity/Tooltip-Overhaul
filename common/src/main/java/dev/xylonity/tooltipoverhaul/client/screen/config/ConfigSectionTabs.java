@@ -3,7 +3,7 @@ package dev.xylonity.tooltipoverhaul.client.screen.config;
 import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -128,7 +128,7 @@ final class ConfigSectionTabs {
         height = y + CHIP_HEIGHT - top;
     }
 
-    void render(GuiGraphics graphics, int mouseX, int mouseY, int alpha) {
+    void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int alpha) {
         if (!visible() || alpha < 0x10) {
             return;
         }
@@ -154,7 +154,7 @@ final class ConfigSectionTabs {
             }
 
             final int textColor = active ? 0xFFFFFF : mixRgb(0x8A8A8A, 0xD0D0D0, tab.hover);
-            graphics.drawString(font, tab.label, tab.x + CHIP_PADDING, tab.y + (CHIP_HEIGHT - font.lineHeight) / 2 + 1, withAlpha(textColor, chipAlpha), false);
+            graphics.text(font, tab.label, tab.x + CHIP_PADDING, tab.y + (CHIP_HEIGHT - font.lineHeight) / 2 + 1, withAlpha(textColor, chipAlpha), false);
         }
 
     }

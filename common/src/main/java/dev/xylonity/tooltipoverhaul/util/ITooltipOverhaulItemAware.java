@@ -6,4 +6,6 @@ public interface ITooltipOverhaulItemAware {
 
     ItemStack tooltipsOverhaul$hoveredItem();
 
+    void tooltipsOverhaul$setHoveredItem(ItemStack stack);
+
 }

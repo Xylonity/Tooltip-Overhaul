@@ -132,14 +132,12 @@ public class TooltipRenderer {
     }
 
     private void renderAtDepth(boolean out, float progress, int index) {
-        context.getPose().pushPose();
-        context.getPose().translate(0, 0, Mth.clamp(TooltipsConfig.TOOLTIP_Z_OFFSET, 0, 700) + index * TooltipFrameStack.EXTRA_DEPTH);
+        context.pushPose();
         try {
             TooltipAnimator.render(context, out, progress);
         }
         finally {
-            context.flush();
-            context.getPose().popPose();
+            context.popPose();
         }
 
     }

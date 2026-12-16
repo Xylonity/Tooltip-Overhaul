@@ -7,7 +7,7 @@ import dev.xylonity.tooltipoverhaul.client.style.effect.internal.EffectCatalog;
 import dev.xylonity.tooltipoverhaul.client.style.effect.internal.EffectParameter;
 import dev.xylonity.tooltipoverhaul.client.style.effect.internal.EffectSettings;
 import dev.xylonity.tooltipoverhaul.config.TooltipsConfig;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -318,7 +318,7 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
     }
 
     @Override
-    protected void renderEntryLeading(GuiGraphics graphics, int index, int x, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
+    protected void renderEntryLeading(GuiGraphicsExtractor graphics, int index, int x, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
         if (active.contains(EffectCatalog.IDS.get(index))) {
             ConfigIconButton.drawDiamond(graphics, x + 5, y + (rowHeight - 2) / 2, withAlpha(BLUE, alpha));
         }
@@ -329,11 +329,11 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
     }
 
     @Override
-    protected void renderEntryTrailing(GuiGraphics graphics, int index, int right, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
+    protected void renderEntryTrailing(GuiGraphicsExtractor graphics, int index, int right, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
         final String id = EffectCatalog.IDS.get(index);
         if (active.contains(id)) {
             final String order = Integer.toString(active.indexOf(id) + 1);
-            graphics.drawString(font, order, right - font.width(order), y + (rowHeight - 2 - font.lineHeight) / 2 + 1, withAlpha(0x527BA8, alpha), false);
+            graphics.text(font, order, right - font.width(order), y + (rowHeight - 2 - font.lineHeight) / 2 + 1, withAlpha(0x527BA8, alpha), false);
         }
 
     }

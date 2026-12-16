@@ -2,7 +2,6 @@ package dev.xylonity.tooltipoverhaul.mixin;
 
 import dev.xylonity.tooltipoverhaul.client.screen.config.StyledEditBox;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -34,14 +33,6 @@ abstract class EditBoxScrollFixMixin {
         int guard = 0;
         while (guard++ < 64 && cursorPos - displayPos > font.plainSubstrByWidth(value.substring(displayPos), getInnerWidth()).length()) {
             displayPos++;
-        }
-
-    }
-
-    @Inject(method = "renderHighlight", at = @At("HEAD"), cancellable = true)
-    private void tooltipoverhaul$skipHighlight(GuiGraphics graphics, int minX, int minY, int maxX, int maxY, CallbackInfo ci) {
-        if (((Object) this) instanceof StyledEditBox && cursorPos == highlightPos) {
-            ci.cancel();
         }
 
     }

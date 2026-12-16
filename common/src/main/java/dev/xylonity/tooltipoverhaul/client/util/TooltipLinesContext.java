@@ -34,6 +34,14 @@ public final class TooltipLinesContext {
         return result;
     }
 
+    public static ItemStack peek() {
+        return stack;
+    }
+
+    public static void set(ItemStack value) {
+        stack = value == null ? ItemStack.EMPTY : value;
+    }
+
     public static void clear() {
         stack = ItemStack.EMPTY;
     }
