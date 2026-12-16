@@ -46,27 +46,27 @@ public class GuiGraphicsItemTooltipMixin {
     }
 
     @Inject(
-        method = {"setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Ljava/util/List;Ljava/util/Optional;IILnet/minecraft/resources/Identifier;)V"},
+        method = {"setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Ljava/util/List;Ljava/util/Optional;IILnet/minecraft/resources/Identifier;Z)V"},
         at = {@At("HEAD")}
     )
     private void tooltipoverhaul$captureLinesStack(
-        Font font, List<Component> lines, Optional<TooltipComponent> image, int mouseX, int mouseY, @Nullable Identifier style, CallbackInfo ci
+        Font font, List<Component> lines, Optional<TooltipComponent> image, int mouseX, int mouseY, @Nullable Identifier style, boolean extraSpaceAfterFirstLine, CallbackInfo ci
     ) {
         TooltipLinesContext.begin(lines);
     }
 
     @Inject(
-        method = {"setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Ljava/util/List;Ljava/util/Optional;IILnet/minecraft/resources/Identifier;)V"},
+        method = {"setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Ljava/util/List;Ljava/util/Optional;IILnet/minecraft/resources/Identifier;Z)V"},
         at = {@At("RETURN")}
     )
     private void tooltipoverhaul$clearLinesStack(
-        Font font, List<Component> lines, Optional<TooltipComponent> image, int mouseX, int mouseY, @Nullable Identifier style, CallbackInfo ci
+        Font font, List<Component> lines, Optional<TooltipComponent> image, int mouseX, int mouseY, @Nullable Identifier style, boolean extraSpaceAfterFirstLine, CallbackInfo ci
     ) {
         TooltipLinesContext.clear();
     }
 
     @Inject(
-        method = {"setTooltipForNextFrameInternal"},
+        method = {"setTooltipForNextFrameInternal(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;ZZ)V"},
         at = {@At("HEAD")}
     )
     private void tooltipoverhaul$rememberQueued(
@@ -77,13 +77,14 @@ public class GuiGraphicsItemTooltipMixin {
         ClientTooltipPositioner positioner,
         @Nullable Identifier style,
         boolean replaceExisting,
+        boolean extraSpaceAfterFirstLine,
         CallbackInfo ci
     ) {
         this.tooltipoverhaul$previousTooltip = this.deferredTooltip;
     }
 
     @Inject(
-        method = {"setTooltipForNextFrameInternal"},
+        method = {"setTooltipForNextFrameInternal(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;ZZ)V"},
         at = {@At("RETURN")}
     )
     private void tooltipoverhaul$attachContext(
@@ -94,6 +95,7 @@ public class GuiGraphicsItemTooltipMixin {
         ClientTooltipPositioner positioner,
         @Nullable Identifier style,
         boolean replaceExisting,
+        boolean extraSpaceAfterFirstLine,
         CallbackInfo ci
     ) {
         Runnable queued = this.deferredTooltip;

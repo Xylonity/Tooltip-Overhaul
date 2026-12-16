@@ -28,21 +28,21 @@ public class TooltipOverhaulKeyMappings {
     );
 
     public static boolean handleConfigShortcut(Minecraft client, int key, int scanCode) {
-        if (client.screen != null || !OPEN_CONFIG.matches(GuiInput.key(key, scanCode, 0))) {
+        if (client.gui.screen() != null || !OPEN_CONFIG.matches(GuiInput.key(key, scanCode, 0))) {
             return false;
         }
 
-        client.setScreen(new TooltipOverhaulConfigScreen(null, TooltipsConfig.class));
+        client.gui.setScreen(new TooltipOverhaulConfigScreen(null, TooltipsConfig.class));
 
         return true;
     }
 
     public static boolean handleConfigMouseShortcut(Minecraft client, int button) {
-        if (client.screen != null || !OPEN_CONFIG.matchesMouse(GuiInput.click(0, 0, button))) {
+        if (client.gui.screen() != null || !OPEN_CONFIG.matchesMouse(GuiInput.click(0, 0, button))) {
             return false;
         }
 
-        client.setScreen(new TooltipOverhaulConfigScreen(null, TooltipsConfig.class));
+        client.gui.setScreen(new TooltipOverhaulConfigScreen(null, TooltipsConfig.class));
 
         return true;
     }

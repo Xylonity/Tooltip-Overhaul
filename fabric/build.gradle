@@ -137,7 +137,7 @@ tasks.register('publishCurseForge', TaskPublishCurseForge) {
 
     mainFile.addEnvironment("Client")
     mainFile.addModLoader("Fabric")
-    mainFile.addGameVersion("26.1.2")
+    mainFile.addGameVersion("26.3")
 
     mainFile.releaseType = "release"
 
@@ -151,7 +151,7 @@ modrinth {
     versionName = "[FABRIC] Tooltip Overhaul " + project.property('version').toString() + "-" + minecraft_version
 
     loaders = ["fabric"]
-    gameVersions = ["26.1.2"]
+    gameVersions = ["26.3"]
 
     uploadFile = shadowJarTask
     versionNumber = project.property('version').toString()

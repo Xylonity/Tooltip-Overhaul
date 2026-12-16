@@ -1,5 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.google.gson.JsonObject;
 import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
 import dev.xylonity.tooltipoverhaul.client.util.ColorUtils;
@@ -475,7 +476,7 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
             return true;
         } else {
             ConfigScroll.Geometry scrollbar = this.controlScrollbar();
-            if (button == 0
+            if (button == InputConstants.MOUSE_BUTTON_LEFT
                 && scrollbar != null
                 && mouseX >= this.formLeft() + this.formWidth() - 8
                 && mouseX < this.formLeft() + this.formWidth()
@@ -490,7 +491,7 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
 
                 return true;
             } else if (mouseX >= this.formLeft() && mouseX < this.formLeft() + this.formWidth() && mouseY >= this.formTop() && mouseY < this.formBottom()) {
-                if (button == 0) {
+                if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                     for (ConfigFormEntry row : new ArrayList<>(this.controlRows)) {
                         if (row instanceof AbstractFrameSubEditorScreen.SubEditorFormEntry entry
                             && (entry.clickedSwatch(mouseX, mouseY) || entry.clickedReset(mouseX, mouseY))) {
@@ -527,7 +528,7 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
             return true;
         } else if (this.navigationList != null && this.navigationList.mouseDragged(GuiInput.click(mouseX, mouseY, button), deltaX, deltaY)) {
             return true;
-        } else if (this.draggingControlBar && button == 0) {
+        } else if (this.draggingControlBar && button == InputConstants.MOUSE_BUTTON_LEFT) {
             ConfigScroll.Geometry scrollbar = this.controlScrollbar();
             if (scrollbar != null) {
                 this.controlScroll = ConfigScroll.valueFromDrag(mouseY, this.controlBarOffset, scrollbar, this.maxControlScroll());
@@ -544,7 +545,7 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
     protected final boolean handleMouseReleased(double mouseX, double mouseY, int button) {
         this.previewPanel.mouseReleased();
         boolean listConsumed = this.navigationList != null && this.navigationList.mouseReleased(GuiInput.click(mouseX, mouseY, button));
-        if (this.draggingControlBar && button == 0) {
+        if (this.draggingControlBar && button == InputConstants.MOUSE_BUTTON_LEFT) {
             this.draggingControlBar = false;
             return true;
         } else {

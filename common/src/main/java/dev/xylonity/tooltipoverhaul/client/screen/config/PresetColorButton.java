@@ -1,5 +1,7 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.locale.Language;
 import dev.xylonity.tooltipoverhaul.config.parser.ConfigColorParser;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.Minecraft;
@@ -57,7 +59,7 @@ final class PresetColorButton extends AbstractWidget {
 
     private static String presetLabel(String preset) {
         final String key = "tooltipoverhaul.config.frames.option." + preset;
-        return I18n.exists(key) ? I18n.get(key) : prettify(preset);
+        return Language.getInstance().has(key) ? I18n.get(key) : prettify(preset);
     }
 
     @Override
@@ -65,7 +67,7 @@ final class PresetColorButton extends AbstractWidget {
         final double mouseX = event.x();
         final double mouseY = event.y();
         final int button = event.button();
-        if (!active || !visible || button != 0 || !isMouseOver(mouseX, mouseY)) {
+        if (!active || !visible || button != InputConstants.MOUSE_BUTTON_LEFT || !isMouseOver(mouseX, mouseY)) {
             return false;
         }
 

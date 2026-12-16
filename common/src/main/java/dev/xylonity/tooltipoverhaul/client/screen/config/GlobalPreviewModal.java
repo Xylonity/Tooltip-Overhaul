@@ -1,5 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
@@ -68,9 +69,9 @@ final class GlobalPreviewModal implements ConfigModal {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
-        int scanCode = event.scancode();
+        int scanCode = event.keycode();
         int modifiers = event.modifiers();
-        if (key == 256 || key == 257) {
+        if (key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_RETURN) {
             this.close();
         }
 

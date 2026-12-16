@@ -19,10 +19,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
     priority = 1500
 )
 public class GuiGraphicsTooltipMixin {
-    private static final String TOOLTIP = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;)V";
+    private static final String TOOLTIP = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;Z)V";
 
     @Inject(
-        method = {"tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;)V"},
+        method = {"tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;Z)V"},
         at = {@At("HEAD")},
         cancellable = true
     )
@@ -33,13 +33,14 @@ public class GuiGraphicsTooltipMixin {
         int mouseY,
         ClientTooltipPositioner positioner,
         @Nullable Identifier style,
+        boolean extraSpaceAfterFirstLine,
         CallbackInfo ci
     ) {
         TooltipRenderHook.onTooltip((GuiGraphicsExtractor)(Object)this, font, components, mouseX, mouseY, positioner, ItemStack.EMPTY, ci);
     }
 
     @Inject(
-        method = {"tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;)V"},
+        method = {"tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;Z)V"},
         at = {@At("RETURN")}
     )
     private void tooltipoverhaul$clearHovered(
@@ -49,6 +50,7 @@ public class GuiGraphicsTooltipMixin {
         int mouseY,
         ClientTooltipPositioner positioner,
         @Nullable Identifier style,
+        boolean extraSpaceAfterFirstLine,
         CallbackInfo ci
     ) {
         TooltipRenderHook.onTooltipEnd((GuiGraphicsExtractor)(Object)this);

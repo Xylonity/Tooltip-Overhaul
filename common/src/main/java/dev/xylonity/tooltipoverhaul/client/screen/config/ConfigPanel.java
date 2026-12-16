@@ -1,5 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
 import dev.xylonity.tooltipoverhaul.config.wrapper.ConfigEntry;
 import java.lang.reflect.Field;
@@ -420,7 +421,7 @@ final class ConfigPanel extends AbstractWidget {
                 lastCategory = category;
                 if (my >= contentY && my <= contentY + row.height && mx >= this.rowLeft() && mx <= this.rowLeft() + this.contentWidth()) {
                     for (int[] hit : row.swatchHits) {
-                        if (button == 0 && mx >= hit[0] && mx < hit[0] + hit[3] && my >= hit[1] && my < hit[1] + hit[3]) {
+                        if (button == InputConstants.MOUSE_BUTTON_LEFT && mx >= hit[0] && mx < hit[0] + hit[3] && my >= hit[1] && my < hit[1] + hit[3]) {
                             this.clearFocused();
                             if (this.swatchClickListener != null) {
                                 this.swatchClickListener.onSwatchClicked(row, hit[2], (int)mx, (int)my);
@@ -487,7 +488,7 @@ final class ConfigPanel extends AbstractWidget {
 
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
-        int scanCode = event.scancode();
+        int scanCode = event.keycode();
         int modifiers = event.modifiers();
         return this.focused != null && this.focused.keyPressed(event) || super.keyPressed(event);
     }

@@ -1,5 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.xylonity.tooltipoverhaul.client.style.overlay.DefaultOverlay;
 import dev.xylonity.tooltipoverhaul.client.util.ColorUtils;
 import java.text.Normalizer;
@@ -331,7 +332,7 @@ final class SelectionPopup implements ConfigModal {
         if (mx < this.x || mx >= this.x + this.w || my < this.y || my >= this.y + this.h) {
             this.closed = true;
             return true;
-        } else if (button != 0) {
+        } else if (button != InputConstants.MOUSE_BUTTON_LEFT) {
             return true;
         } else if (my >= this.y + this.h - 26) {
             if (this.isDoneHovered(mx, my)) {
@@ -372,7 +373,7 @@ final class SelectionPopup implements ConfigModal {
         double mouseX = event.x();
         double mouseY = event.y();
         int button = event.button();
-        if (this.draggingScrollbar && button == 0) {
+        if (this.draggingScrollbar && button == InputConstants.MOUSE_BUTTON_LEFT) {
             ConfigScroll.Geometry scrollbar = this.scrollbarGeometry();
             if (scrollbar != null) {
                 this.setScrollFromPixels(ConfigScroll.valueFromDrag(mouseY, this.scrollbarDragOffset, scrollbar, this.maximumScroll() * this.rowHeight));
@@ -387,7 +388,7 @@ final class SelectionPopup implements ConfigModal {
         double mouseX = event.x();
         double mouseY = event.y();
         int button = event.button();
-        if (button == 0) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             this.draggingScrollbar = false;
         }
 
@@ -404,19 +405,19 @@ final class SelectionPopup implements ConfigModal {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
-        int scan = event.scancode();
+        int scan = event.keycode();
         int mods = event.modifiers();
-        if (key == 256) {
+        if (key == InputConstants.KEY_ESCAPE) {
             this.closed = true;
-        } else if (key == 257 || key == 335) {
+        } else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
             this.activate(this.cursor);
-        } else if (key == 265 || key == 264) {
-            this.cursor += key == 265 ? -1 : 1;
+        } else if (key == InputConstants.KEY_UP || key == InputConstants.KEY_DOWN) {
+            this.cursor += key == InputConstants.KEY_UP ? -1 : 1;
             this.revealCursor();
-        } else if (key != 266 && key != 267) {
+        } else if (key != InputConstants.KEY_PAGEUP && key != InputConstants.KEY_PAGEDOWN) {
             this.search.keyPressed(event);
         } else {
-            this.cursor = this.cursor + (key == 266 ? -this.visibleRows() : this.visibleRows());
+            this.cursor = this.cursor + (key == InputConstants.KEY_PAGEUP ? -this.visibleRows() : this.visibleRows());
             this.revealCursor();
         }
 

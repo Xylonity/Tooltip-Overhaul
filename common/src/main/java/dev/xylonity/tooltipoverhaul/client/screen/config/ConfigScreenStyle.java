@@ -1,5 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import net.minecraft.locale.Language;
 import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
 import dev.xylonity.tooltipoverhaul.client.util.ColorUtils;
 import dev.xylonity.tooltipoverhaul.config.wrapper.AutoConfig;
@@ -195,11 +196,11 @@ final class ConfigScreenStyle {
         String normalized = category.trim().toLowerCase(Locale.ROOT);
         String name = normalized.isEmpty() ? "general" : normalized;
         String key = "tooltipoverhaul.config.category." + name;
-        return I18n.exists(key) ? I18n.get(key, new Object[0]) : prettify(name);
+        return Language.getInstance().has(key) ? I18n.get(key, new Object[0]) : prettify(name);
     }
 
     static String translatedOrFallback(String key, String fallback) {
-        return I18n.exists(key) ? I18n.get(key, new Object[0]) : fallback;
+        return Language.getInstance().has(key) ? I18n.get(key, new Object[0]) : fallback;
     }
 
     static void playClickSound() {

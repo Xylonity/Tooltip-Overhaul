@@ -11,7 +11,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -138,7 +138,7 @@ public final class FrameSourceScreen extends AbstractConfigScreen {
     private void openSelected() {
         Entry entry = selection();
         if (entry != null) {
-            minecraft.setScreen(new FrameEditorScreen(this, accent, entry.source()));
+            minecraft.gui.setScreen(new FrameEditorScreen(this, accent, entry.source()));
         }
 
     }
@@ -149,7 +149,7 @@ public final class FrameSourceScreen extends AbstractConfigScreen {
             return;
         }
 
-        minecraft.setScreen(new ConfirmScreen(confirmed -> {
+        minecraft.gui.setScreen(new ConfirmScreen(confirmed -> {
             if (confirmed) {
                 try {
                     final Path backup = entry.source().restoreOriginal();
@@ -166,7 +166,7 @@ public final class FrameSourceScreen extends AbstractConfigScreen {
 
             }
 
-            minecraft.setScreen(this);
+            minecraft.gui.setScreen(this);
         }, Component.translatable(key("restore")), Component.translatable(key("restore_confirm"), entry.source().location().toString())));
     }
 
@@ -208,7 +208,7 @@ public final class FrameSourceScreen extends AbstractConfigScreen {
 
     @Override
     protected boolean handleKeyPressed(int key, int scanCode, int modifiers) {
-        if ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) && (search.isFocused() || list.isFocused())) {
+        if ((key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) && (search.isFocused() || list.isFocused())) {
             openSelected();
             return true;
         }

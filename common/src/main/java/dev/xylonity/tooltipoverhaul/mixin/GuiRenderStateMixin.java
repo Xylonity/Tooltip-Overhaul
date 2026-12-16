@@ -1,6 +1,6 @@
 package dev.xylonity.tooltipoverhaul.mixin;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import dev.xylonity.tooltipoverhaul.client.render.gui.ColorModulator;
 import dev.xylonity.tooltipoverhaul.client.render.gui.TooltipPipelines;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;

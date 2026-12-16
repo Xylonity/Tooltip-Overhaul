@@ -74,7 +74,7 @@ public final class EmiProxy {
     }
 
     private static boolean isEmiScreen() {
-        Screen screen = Minecraft.getInstance().screen;
+        Screen screen = Minecraft.getInstance().gui.screen();
         if (screen == null) {
             return false;
         }

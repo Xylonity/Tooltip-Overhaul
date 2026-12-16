@@ -48,7 +48,7 @@ public class TooltipPlatformFabric implements TooltipPlatform {
     @Override
     public ItemStack getHoveredItem(GuiGraphicsExtractor graphics, List<ClientTooltipComponent> components, int mouseX, int mouseY) {
 
-        final Screen screen = Minecraft.getInstance().screen;
+        final Screen screen = Minecraft.getInstance().gui.screen();
 
         // Stack stashed by the renderTooltip hook
         ItemStack contextStack = EmiStackContext.get();

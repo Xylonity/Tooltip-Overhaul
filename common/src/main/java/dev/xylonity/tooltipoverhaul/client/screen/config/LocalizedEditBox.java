@@ -1,5 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import net.minecraft.locale.Language;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
@@ -16,7 +17,7 @@ final class LocalizedEditBox extends StyledEditBox {
 
     private boolean showsTranslation() {
         final String key = getValue();
-        return !isFocused() && !key.isBlank() && I18n.exists(key);
+        return !isFocused() && !key.isBlank() && Language.getInstance().has(key);
     }
 
     @Override

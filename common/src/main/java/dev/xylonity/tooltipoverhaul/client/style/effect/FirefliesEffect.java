@@ -1,6 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.style.effect;
 
-import com.mojang.blaze3d.vertex.VertexFormat.Mode;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import dev.xylonity.tooltipoverhaul.client.layer.impl.EffectLayer;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
 import dev.xylonity.tooltipoverhaul.client.render.gui.GuiMesh;
@@ -54,14 +54,14 @@ public class FirefliesEffect implements EffectLayer {
             + (blinkBase > 0.0F ? blinkBase * blinkBase * blinkBase : 0.0F) * EffectCanvas.parameter(EffectParameter.TWINKLE_DEPTH);
         if (!(blink < 0.03F)) {
             float glowRadius = 2.6F + 2.4F * blink;
-            GuiMesh bufferBuilder = GuiMesh.begin(graphics, Mode.TRIANGLES, GuiMesh.Blend.ADDITIVE);
+            GuiMesh bufferBuilder = GuiMesh.begin(graphics, PrimitiveTopology.TRIANGLES, GuiMesh.Blend.ADDITIVE);
             EffectCanvas canvas = new EffectCanvas(bufferBuilder, centerX - radiusX, centerY - radiusY, radiusX * 2.0F, radiusY * 2.0F, time * 9.0, 1.0F);
             canvas.glow(x, y, glowRadius * 1.45F, EffectRuntime.color(1, -2561942), blink * 0.5F);
             canvas.glow(x, y, glowRadius * 0.55F, EffectRuntime.color(2, -3400), blink * 0.35F);
             bufferBuilder.submit();
             float half = (0.8F + 0.5F * blink) * EffectCanvas.parameter(EffectParameter.SIZE);
             int coreAlpha = AnimationUtils.clamp255((int)(255.0F * blink));
-            bufferBuilder = GuiMesh.begin(graphics, Mode.QUADS, GuiMesh.Blend.ADDITIVE);
+            bufferBuilder = GuiMesh.begin(graphics, PrimitiveTopology.QUADS, GuiMesh.Blend.ADDITIVE);
             bufferBuilder.addVertex(x, y - half, 0.0F)
                 .setColor(
                     ColorUtils.red(EffectRuntime.color(0, -3400)),

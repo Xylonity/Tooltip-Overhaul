@@ -1,5 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -34,7 +35,7 @@ final class SearchBox extends EditBox {
         final double mouseX = event.x();
         final double mouseY = event.y();
         final int button = event.button();
-        if (button == 0 && !getValue().isEmpty() && mouseX >= getX() + getWidth() - 12 && mouseX < getX() + getWidth() && mouseY >= getY() && mouseY < getY() + getHeight()) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && !getValue().isEmpty() && mouseX >= getX() + getWidth() - 12 && mouseX < getX() + getWidth() && mouseY >= getY() && mouseY < getY() + getHeight()) {
             setValue("");
             playClickSound();
             return true;

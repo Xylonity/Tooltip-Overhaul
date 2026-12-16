@@ -1,6 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.style.effect.internal;
 
-import com.mojang.blaze3d.vertex.VertexFormat.Mode;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import dev.xylonity.tooltipoverhaul.client.layer.impl.EffectLayer;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
 import dev.xylonity.tooltipoverhaul.client.render.gui.GuiMesh;
@@ -31,12 +31,12 @@ public abstract class AmbientEffect implements EffectLayer {
             }
 
             if (this.hasMaterial()) {
-                GuiMesh material = GuiMesh.begin(context.getGraphics(), Mode.TRIANGLES, GuiMesh.Blend.TRANSLUCENT);
+                GuiMesh material = GuiMesh.begin(context.getGraphics(), PrimitiveTopology.TRIANGLES, GuiMesh.Blend.TRANSLUCENT);
                 this.drawMaterial(new EffectCanvas(material, left, top, width, height, time, 1.0F, clipped));
                 submit(clip, material);
             }
 
-            GuiMesh mesh = GuiMesh.begin(context.getGraphics(), Mode.TRIANGLES, GuiMesh.Blend.ADDITIVE);
+            GuiMesh mesh = GuiMesh.begin(context.getGraphics(), PrimitiveTopology.TRIANGLES, GuiMesh.Blend.ADDITIVE);
             EffectCanvas canvas = new EffectCanvas(mesh, left, top, width, height, time, this.interiorVisibility(), clipped);
             if (gpuField) {
                 this.drawAfterField(canvas);

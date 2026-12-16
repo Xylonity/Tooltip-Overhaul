@@ -1,5 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
 import dev.xylonity.tooltipoverhaul.client.util.ColorUtils;
 import java.util.ArrayList;
@@ -440,7 +441,7 @@ class ConfigNavigationList<T> extends AbstractWidget {
             && !(mouseY < this.getY())
             && !(mouseY >= this.getY() + this.height)) {
             ConfigScroll.Geometry bar = this.scrollbarGeometry();
-            if (button == 0 && bar != null && mouseX >= this.getX() + this.width - 8) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT && bar != null && mouseX >= this.getX() + this.width - 8) {
                 if (mouseY >= bar.thumbTop() && mouseY < bar.thumbTop() + bar.thumbHeight()) {
                     this.draggingScrollbar = true;
                     this.scrollbarDragOffset = mouseY - bar.thumbTop();
@@ -451,7 +452,7 @@ class ConfigNavigationList<T> extends AbstractWidget {
                 return true;
             } else {
                 int index = this.indexAt(mouseY);
-                if (button == 0 && index >= 0) {
+                if (button == InputConstants.MOUSE_BUTTON_LEFT && index >= 0) {
                     this.selected = index;
                     this.onSelect.accept(index);
                     this.playDownSound(Minecraft.getInstance().getSoundManager());
@@ -476,14 +477,14 @@ class ConfigNavigationList<T> extends AbstractWidget {
         double mouseX = event.x();
         double mouseY = event.y();
         int button = event.button();
-        if (this.draggingScrollbar && button == 0) {
+        if (this.draggingScrollbar && button == InputConstants.MOUSE_BUTTON_LEFT) {
             ConfigScroll.Geometry bar = this.scrollbarGeometry();
             if (bar != null) {
                 this.scroll = ConfigScroll.valueFromDrag(mouseY, this.scrollbarDragOffset, bar, this.maxScroll());
             }
 
             return true;
-        } else if (this.pressedIndex >= 0 && button == 0) {
+        } else if (this.pressedIndex >= 0 && button == InputConstants.MOUSE_BUTTON_LEFT) {
             this.dragX = mouseX;
             this.dragY = mouseY;
             this.draggingEntry = this.draggingEntry | Math.hypot(mouseX - this.pressX, mouseY - this.pressY) > 3.0;
@@ -497,10 +498,10 @@ class ConfigNavigationList<T> extends AbstractWidget {
         double mouseX = event.x();
         double mouseY = event.y();
         int button = event.button();
-        if (this.draggingScrollbar && button == 0) {
+        if (this.draggingScrollbar && button == InputConstants.MOUSE_BUTTON_LEFT) {
             this.draggingScrollbar = false;
             return true;
-        } else if (this.pressedIndex >= 0 && button == 0) {
+        } else if (this.pressedIndex >= 0 && button == InputConstants.MOUSE_BUTTON_LEFT) {
             int from = this.pressedIndex;
             int target = this.dropIndex(mouseX, mouseY);
             boolean wasDragging = this.draggingEntry;

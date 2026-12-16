@@ -1,8 +1,8 @@
 package dev.xylonity.tooltipoverhaul.client.render.gui;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat.Mode;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.util.Arrays;
 import java.util.Objects;
 import net.minecraft.client.Minecraft;
@@ -15,7 +15,7 @@ import org.joml.Matrix3x2fc;
 public final class GuiMesh implements VertexConsumer {
     private final GuiGraphicsExtractor graphics;
     private final Matrix3x2f pose;
-    private final Mode mode;
+    private final PrimitiveTopology mode;
     private final GuiMesh.Blend blend;
     private float[] xs = new float[64];
     private float[] ys = new float[64];
@@ -23,18 +23,18 @@ public final class GuiMesh implements VertexConsumer {
     private int count = 0;
     private GuiMesh.Quads cached;
 
-    private GuiMesh(GuiGraphicsExtractor graphics, Mode mode, GuiMesh.Blend blend) {
+    private GuiMesh(GuiGraphicsExtractor graphics, PrimitiveTopology mode, GuiMesh.Blend blend) {
         this.graphics = graphics;
         this.pose = new Matrix3x2f(graphics.pose());
         this.mode = mode;
         this.blend = blend;
     }
 
-    public static GuiMesh begin(GuiGraphicsExtractor graphics, Mode mode) {
+    public static GuiMesh begin(GuiGraphicsExtractor graphics, PrimitiveTopology mode) {
         return new GuiMesh(graphics, mode, GuiMesh.Blend.TRANSLUCENT);
     }
 
-    public static GuiMesh begin(GuiGraphicsExtractor graphics, Mode mode, GuiMesh.Blend blend) {
+    public static GuiMesh begin(GuiGraphicsExtractor graphics, PrimitiveTopology mode, GuiMesh.Blend blend) {
         return new GuiMesh(graphics, mode, blend);
     }
 
@@ -88,6 +88,10 @@ public final class GuiMesh implements VertexConsumer {
     }
 
     public VertexConsumer setUv2(int u, int v) {
+        return this;
+    }
+
+    public VertexConsumer setUv3(float u, float v) {
         return this;
     }
 

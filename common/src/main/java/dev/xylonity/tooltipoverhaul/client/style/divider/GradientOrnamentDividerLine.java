@@ -1,6 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.style.divider;
 
-import com.mojang.blaze3d.vertex.VertexFormat.Mode;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import dev.xylonity.tooltipoverhaul.client.layer.impl.DividerLineLayer;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
 import dev.xylonity.tooltipoverhaul.client.render.gui.GuiMesh;
@@ -23,7 +23,7 @@ public final class GradientOrnamentDividerLine implements DividerLineLayer {
         if (width < 9) {
             context.getGraphics().fill(left, y, right, y + 1, color);
         } else {
-            GuiMesh buffer = GuiMesh.begin(context.getGraphics(), Mode.QUADS);
+            GuiMesh buffer = GuiMesh.begin(context.getGraphics(), PrimitiveTopology.QUADS);
             buffer.addVertex(left, y + 1, 0.0F).setColor(red, green, blue, 0);
             buffer.addVertex(center - 3, y + 1, 0.0F).setColor(red, green, blue, alpha);
             buffer.addVertex(center - 3, y, 0.0F).setColor(red, green, blue, alpha);

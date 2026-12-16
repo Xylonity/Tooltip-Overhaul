@@ -133,7 +133,7 @@ public final class TooltipRenderHook {
 
     @Nullable
     private static Slot hoveredSlot() {
-        if (Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> container) {
+        if (Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> container) {
             try {
                 return ((AbstractContainerScreenMixin)container).tooltipoverhaul$getHoveredSlot();
             } catch (Throwable var2) {

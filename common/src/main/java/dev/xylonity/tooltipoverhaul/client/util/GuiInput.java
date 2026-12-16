@@ -1,5 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.util;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -45,15 +46,15 @@ public final class GuiInput {
     public static int modifiers() {
         int modifiers = 0;
         if (hasShiftDown()) {
-            modifiers |= 1;
+            modifiers |= InputConstants.MOD_SHIFT;
         }
 
         if (hasControlDown()) {
-            modifiers |= 2;
+            modifiers |= InputConstants.MOD_CONTROL;
         }
 
         if (hasAltDown()) {
-            modifiers |= 4;
+            modifiers |= InputConstants.MOD_ALT;
         }
 
         return modifiers;

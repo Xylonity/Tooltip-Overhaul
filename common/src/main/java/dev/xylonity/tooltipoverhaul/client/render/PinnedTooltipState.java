@@ -1,5 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.render;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.xylonity.tooltipoverhaul.TooltipOverhaul;
 import dev.xylonity.tooltipoverhaul.client.layout.TooltipLayout;
 import dev.xylonity.tooltipoverhaul.client.screen.config.EffectEditorScreen;
@@ -65,7 +66,7 @@ public final class PinnedTooltipState {
     }
 
     public static void capture(TooltipContext context) {
-        Screen screen = Minecraft.getInstance().screen;
+        Screen screen = Minecraft.getInstance().gui.screen();
         if (allowed(screen) && !context.getStack().isEmpty()) {
             attach(screen);
             hovered = context.getStack();
@@ -118,7 +119,7 @@ public final class PinnedTooltipState {
 
     private static PinnedTooltipState.Pin pinAt(double mx, double my) {
         Minecraft client = Minecraft.getInstance();
-        if (!allowed(client.screen)) {
+        if (!allowed(client.gui.screen())) {
             return null;
         } else {
             for (int i = pins.size() - 1; i >= 0; i--) {
@@ -133,10 +134,10 @@ public final class PinnedTooltipState {
 
     private static boolean toggle(double mx, double my) {
         Minecraft client = Minecraft.getInstance();
-        if (!allowed(client.screen)) {
+        if (!allowed(client.gui.screen())) {
             return false;
         } else {
-            attach(client.screen);
+            attach(client.gui.screen());
             PinnedTooltipState.Pin over = pinAt(mx, my);
             if (over != null) {
                 unpin(over);
@@ -163,11 +164,11 @@ public final class PinnedTooltipState {
 
     public static boolean key(int key, int scanCode, int action) {
         Minecraft client = Minecraft.getInstance();
-        if (allowed(client.screen) && action == 1) {
+        if (allowed(client.gui.screen()) && action == 1) {
             if (!TooltipOverhaulKeyMappings.PIN_TOOLTIP.matches(GuiInput.key(key, scanCode, 0))) {
                 return false;
             } else {
-                return client.screen.getFocused() instanceof EditBox ? false : toggle(mouseX(client), mouseY(client));
+                return client.gui.screen().getFocused() instanceof EditBox ? false : toggle(mouseX(client), mouseY(client));
             }
         } else {
             return false;
@@ -190,7 +191,7 @@ public final class PinnedTooltipState {
                 return false;
             } else {
                 consumedButton = button;
-                if (button == 0 && my < pin.top) {
+                if (button == InputConstants.MOUSE_BUTTON_LEFT && my < pin.top) {
                     if (mx >= pin.right - 16.0F) {
                         unpin(pin);
                     } else {
@@ -228,13 +229,13 @@ public final class PinnedTooltipState {
 
     public static void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         Minecraft client = Minecraft.getInstance();
-        if (!pins.isEmpty() && allowed(client.screen)) {
+        if (!pins.isEmpty() && allowed(client.gui.screen())) {
             if (pinnedPlayer != null && pinnedPlayer != client.player) {
                 pins.clear();
                 pinnedPlayer = null;
                 dragging = null;
             } else {
-                attach(client.screen);
+                attach(client.gui.screen());
                 if (dragging != null) {
                     dragging.x = (float)(mouseX - dragX);
                     dragging.y = (float)(mouseY - dragY);

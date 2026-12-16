@@ -1,5 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.xylonity.tooltipoverhaul.client.util.ColorUtils;
 import java.util.ArrayList;
 import java.util.List;
@@ -166,7 +167,7 @@ final class StringListEditor implements ConfigModal {
         int button = event.button();
         int y0 = this.top();
         if (!(mouseX < this.x) && !(mouseX >= this.x + 230) && !(mouseY < y0) && !(mouseY >= y0 + this.height())) {
-            if (button != 0) {
+            if (button != InputConstants.MOUSE_BUTTON_LEFT) {
                 return true;
             } else {
                 for (int i = this.scroll; i < Math.min(this.values.size(), this.scroll + 8); i++) {
@@ -200,12 +201,12 @@ final class StringListEditor implements ConfigModal {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
-        int scanCode = event.scancode();
+        int scanCode = event.keycode();
         int modifiers = event.modifiers();
-        if (key == 256) {
+        if (key == InputConstants.KEY_ESCAPE) {
             this.closed = true;
             return true;
-        } else if (key != 257 && key != 335) {
+        } else if (key != InputConstants.KEY_RETURN && key != InputConstants.KEY_NUMPADENTER) {
             return this.addBox.keyPressed(event);
         } else {
             String value = this.addBox.getValue().trim();

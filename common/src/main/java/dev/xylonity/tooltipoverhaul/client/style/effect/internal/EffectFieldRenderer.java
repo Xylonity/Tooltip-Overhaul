@@ -1,27 +1,27 @@
 package dev.xylonity.tooltipoverhaul.client.style.effect.internal;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.systems.RenderSystem.AutoStorageIndexBuffer;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.VertexFormat.Mode;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import dev.xylonity.tooltipoverhaul.TooltipOverhaul;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
 import dev.xylonity.tooltipoverhaul.client.render.gui.OffscreenRenderer;
 import dev.xylonity.tooltipoverhaul.client.render.gui.TooltipPipelines;
 import java.nio.ByteBuffer;
+import java.util.Optional;
 import java.nio.ByteOrder;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.OptionalInt;
 import java.util.Map.Entry;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -102,20 +102,20 @@ public final class EffectFieldRenderer {
         Matrix4f modelView = new Matrix4f().translation(target.x0(), target.y0(), 0.0F);
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
             .writeTransform(modelView, new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
-        AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(Mode.QUADS);
+        AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         GpuBuffer indexBuffer = indices.getBuffer(mesh.indexCount);
         RenderPass pass = RenderSystem.getDevice()
             .createCommandEncoder()
-            .createRenderPass(() -> "Tooltip Overhaul effect field", target.colorView(), OptionalInt.empty());
+            .createRenderPass(() -> "Tooltip Overhaul effect field", target.colorView(), Optional.empty());
 
         try {
-            pass.setPipeline(TooltipPipelines.EFFECT_FIELD);
+            pass.setPipeline(RenderSystem.getCompiledPipeline(TooltipPipelines.EFFECT_FIELD));
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform("DynamicTransforms", transforms);
             pass.setUniform("EffectField", uniforms);
-            pass.setVertexBuffer(0, mesh.vertices);
+            pass.setVertexBuffer(0, mesh.vertices.slice());
             pass.setIndexBuffer(indexBuffer, indices.type());
-            pass.drawIndexed(0, 0, mesh.indexCount, 1);
+            pass.drawIndexed(mesh.indexCount, 1, 0, 0, 0);
         } catch (Throwable var12) {
             if (pass != null) {
                 try {
@@ -177,7 +177,7 @@ public final class EffectFieldRenderer {
 
         EffectFieldRenderer.Mesh var16;
         try {
-            BufferBuilder builder = new BufferBuilder(bytes, Mode.QUADS, DefaultVertexFormat.POSITION);
+            BufferBuilder builder = new BufferBuilder(bytes, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION);
 
             for (int row = 0; row < grid.rows(); row++) {
                 float y0 = grid.y(row);

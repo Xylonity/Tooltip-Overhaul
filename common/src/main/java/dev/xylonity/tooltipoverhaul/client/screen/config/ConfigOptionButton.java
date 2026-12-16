@@ -1,5 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -67,7 +68,7 @@ final class ConfigOptionButton<T> extends AbstractWidget {
         final double mouseX = event.x();
         final double mouseY = event.y();
         final int button = event.button();
-        if (!active || !visible || button != 0 || !isMouseOver(mouseX, mouseY)) {
+        if (!active || !visible || button != InputConstants.MOUSE_BUTTON_LEFT || !isMouseOver(mouseX, mouseY)) {
             return false;
         }
 

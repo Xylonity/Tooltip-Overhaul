@@ -40,7 +40,7 @@ abstract class AbstractConfigScreen extends Screen {
     }
 
     protected final void returnToParent() {
-        this.minecraft.setScreen(this.parent);
+        this.minecraft.gui.setScreen(this.parent);
     }
 
     protected final void addCenteredFooterButtons(int buttonWidth, int gap, AbstractConfigScreen.FooterAction... actions) {
@@ -118,7 +118,7 @@ abstract class AbstractConfigScreen extends Screen {
 
     public final boolean keyPressed(KeyEvent event) {
         int key = event.key();
-        int scanCode = event.scancode();
+        int scanCode = event.keycode();
         int modifiers = event.modifiers();
         return this.modals.keyPressed(event) || this.handleKeyPressed(key, scanCode, modifiers);
     }

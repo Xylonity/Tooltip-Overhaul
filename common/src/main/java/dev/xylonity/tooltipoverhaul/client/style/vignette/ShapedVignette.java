@@ -1,6 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.style.vignette;
 
-import com.mojang.blaze3d.vertex.VertexFormat.Mode;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import dev.xylonity.tooltipoverhaul.client.layer.impl.VignetteLayer;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
 import dev.xylonity.tooltipoverhaul.client.render.gui.GuiMesh;
@@ -28,7 +28,7 @@ public final class ShapedVignette implements VignetteLayer {
             float y = position.y + PositionUtils.getVignettePosition(context, this.entry, TextAxis.Y) + width * this.entry.extraPositionY() / 100.0F;
             context.getGraphics().pose().pushMatrix();
             context.getGraphics().pose().translate(x, y);
-            GuiMesh buffer = GuiMesh.begin(context.getGraphics(), Mode.QUADS, GuiMesh.Blend.TRANSLUCENT);
+            GuiMesh buffer = GuiMesh.begin(context.getGraphics(), PrimitiveTopology.QUADS, GuiMesh.Blend.TRANSLUCENT);
             context.getGraphics().pose().popMatrix();
             if (this.entry.type().equals("ring")) {
                 this.band(buffer, radius, 0.6F, 0.8F, 0, ColorUtils.alpha(this.entry.color()));

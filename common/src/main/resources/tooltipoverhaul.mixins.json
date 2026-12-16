@@ -12,6 +12,7 @@
     "GuiGraphicsItemMixin",
     "GuiGraphicsItemTooltipMixin",
     "GuiItemRenderStateMixin",
+    "GuiMixin",
     "GuiRenderStateMixin",
     "GuiRendererMixin",
     "GuiTextRenderStateMixin",

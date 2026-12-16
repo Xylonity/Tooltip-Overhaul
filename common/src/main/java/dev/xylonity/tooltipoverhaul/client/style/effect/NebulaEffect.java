@@ -1,6 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.style.effect;
 
-import com.mojang.blaze3d.vertex.VertexFormat.Mode;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import dev.xylonity.tooltipoverhaul.client.layer.impl.EffectLayer;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
 import dev.xylonity.tooltipoverhaul.client.render.gui.GuiMesh;
@@ -60,7 +60,7 @@ public class NebulaEffect implements EffectLayer {
             float thickness = maxRadius * ringThickness[layer];
             float halfTh = thickness * 0.5F;
             float phase = time * (float) (Math.PI * 2) * speeds[layer];
-            GuiMesh bufferBuilder = GuiMesh.begin(graphics, Mode.TRIANGLE_STRIP, GuiMesh.Blend.ADDITIVE);
+            GuiMesh bufferBuilder = GuiMesh.begin(graphics, PrimitiveTopology.TRIANGLE_STRIP, GuiMesh.Blend.ADDITIVE);
 
             for (int i = 0; i <= 96; i++) {
                 float along = i / 96.0F;
@@ -93,7 +93,7 @@ public class NebulaEffect implements EffectLayer {
             }
 
             clip.draw(bufferBuilder);
-            GuiMesh second = GuiMesh.begin(graphics, Mode.TRIANGLE_STRIP, GuiMesh.Blend.ADDITIVE);
+            GuiMesh second = GuiMesh.begin(graphics, PrimitiveTopology.TRIANGLE_STRIP, GuiMesh.Blend.ADDITIVE);
 
             for (int i = 0; i <= 96; i++) {
                 float along = i / 96.0F;
@@ -124,7 +124,7 @@ public class NebulaEffect implements EffectLayer {
             }
 
             clip.draw(second);
-            GuiMesh third = GuiMesh.begin(graphics, Mode.TRIANGLE_STRIP, GuiMesh.Blend.ADDITIVE);
+            GuiMesh third = GuiMesh.begin(graphics, PrimitiveTopology.TRIANGLE_STRIP, GuiMesh.Blend.ADDITIVE);
 
             for (int i = 0; i <= 96; i++) {
                 float along = i / 96.0F;
@@ -165,7 +165,7 @@ public class NebulaEffect implements EffectLayer {
             float radius = maxRadius * (0.58F + band * 0.1F);
             float thickness = maxRadius * (0.06F + band * 0.02F);
             float arcSpan = (float) (Math.PI * 7.0 / 5.0);
-            GuiMesh bufferBuilder = GuiMesh.begin(graphics, Mode.TRIANGLE_STRIP, GuiMesh.Blend.ADDITIVE);
+            GuiMesh bufferBuilder = GuiMesh.begin(graphics, PrimitiveTopology.TRIANGLE_STRIP, GuiMesh.Blend.ADDITIVE);
 
             for (int i = 0; i <= 96; i++) {
                 float along = i / 96.0F;
@@ -209,7 +209,7 @@ public class NebulaEffect implements EffectLayer {
     private void renderParticles(
         EffectClip clip, GuiGraphicsExtractor graphics, int x, int y, int width, int height, float centerX, float centerY, float maxRadius, float time
     ) {
-        GuiMesh bufferBuilder = GuiMesh.begin(graphics, Mode.QUADS, GuiMesh.Blend.ADDITIVE);
+        GuiMesh bufferBuilder = GuiMesh.begin(graphics, PrimitiveTopology.QUADS, GuiMesh.Blend.ADDITIVE);
         float aspect = (float)height / Math.max(1, width);
         float ringRadius = maxRadius * 0.68F;
         float ringThickness = maxRadius * 0.06F;

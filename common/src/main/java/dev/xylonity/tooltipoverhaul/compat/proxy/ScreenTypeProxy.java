@@ -22,7 +22,7 @@ public final class ScreenTypeProxy {
     }
 
     public static boolean isContainerLikeOrJeiEmi() {
-        final Screen screen = Minecraft.getInstance().screen;
+        final Screen screen = Minecraft.getInstance().gui.screen();
         if (screen == null) {
             return false;
         }

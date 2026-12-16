@@ -1,6 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.style.vignette;
 
-import com.mojang.blaze3d.vertex.VertexFormat.Mode;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import dev.xylonity.tooltipoverhaul.client.layer.impl.VignetteLayer;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
 import dev.xylonity.tooltipoverhaul.client.render.gui.GuiMesh;
@@ -32,7 +32,7 @@ public final class LinearVignette implements VignetteLayer {
             float x1 = clip.left() + clip.width() + offsetX;
             float y0 = clip.top() + offsetY;
             float y1 = clip.top() + clip.height() + offsetY;
-            GuiMesh buffer = GuiMesh.begin(context.getGraphics(), Mode.QUADS, GuiMesh.Blend.TRANSLUCENT);
+            GuiMesh buffer = GuiMesh.begin(context.getGraphics(), PrimitiveTopology.QUADS, GuiMesh.Blend.TRANSLUCENT);
             String anchor = this.entry.position();
             int alpha = ColorUtils.alpha(this.entry.color());
             float depthY = Math.min(bottom - top, (bottom - top) * this.entry.radius());

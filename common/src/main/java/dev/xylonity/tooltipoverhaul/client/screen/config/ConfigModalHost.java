@@ -85,7 +85,7 @@ final class ConfigModalHost {
 
     boolean keyPressed(KeyEvent event) {
         int key = event.key();
-        int scanCode = event.scancode();
+        int scanCode = event.keycode();
         int modifiers = event.modifiers();
         if (this.modal == null) {
             return false;

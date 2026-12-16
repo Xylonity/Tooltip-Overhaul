@@ -209,7 +209,7 @@ class ConfigFormEntry {
 
     boolean keyPressed(KeyEvent event) {
         int key = event.key();
-        int scanCode = event.scancode();
+        int scanCode = event.keycode();
         int modifiers = event.modifiers();
         return this.widget != null && this.widget.keyPressed(event);
     }

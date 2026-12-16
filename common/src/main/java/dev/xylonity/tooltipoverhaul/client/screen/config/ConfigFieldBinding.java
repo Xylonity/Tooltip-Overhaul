@@ -1,5 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import net.minecraft.locale.Language;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -134,7 +135,7 @@ final class ConfigFieldBinding {
     private ConfigOptionButton<Enum<?>> enumButton(int width, Enum<?>[] values, Enum<?> current) {
         return new ConfigOptionButton<>(0, 0, width, 18, Arrays.asList(values), current, accent, value -> value.name().toLowerCase(Locale.ROOT), value -> {
             String key = "tooltipoverhaul.config.frames.option." + value.name().toLowerCase(Locale.ROOT);
-            return I18n.exists(key) ? I18n.get(key) : prettify(value.name());
+            return Language.getInstance().has(key) ? I18n.get(key) : prettify(value.name());
         }, value -> {
             ;;
         }, () -> {
@@ -146,7 +147,7 @@ final class ConfigFieldBinding {
     private ConfigOptionButton<String> optionButton(int width, List<String> options, String current) {
         return new ConfigOptionButton<>(0, 0, width, 18, options, current, accent, value -> value, value -> {
             String key = "tooltipoverhaul.config.frames.option." + value;
-            return I18n.exists(key) ? I18n.get(key) : prettify(value);
+            return Language.getInstance().has(key) ? I18n.get(key) : prettify(value);
         }, value -> {
             ;;
         }, () -> {
@@ -169,17 +170,17 @@ final class ConfigFieldBinding {
 
     private void openEffectEditor() {
         final Minecraft minecraft = Minecraft.getInstance();
-        final Screen parent = minecraft.screen;
+        final Screen parent = minecraft.gui.screen();
         beforeSubEditor.run();
 
         final JsonObject entry = new JsonObject();
         entry.addProperty("specialEffect", TooltipsConfig.EFFECTS);
-        minecraft.setScreen(new EffectEditorScreen(parent, entry, accent, draft -> TooltipsConfig.EFFECTS = draft.has("specialEffect") ? draft.get("specialEffect").getAsString() : ""));
+        minecraft.gui.setScreen(new EffectEditorScreen(parent, entry, accent, draft -> TooltipsConfig.EFFECTS = draft.has("specialEffect") ? draft.get("specialEffect").getAsString() : ""));
     }
 
     private void openVignetteEditor() {
         final Minecraft minecraft = Minecraft.getInstance();
-        final Screen parent = minecraft.screen;
+        final Screen parent = minecraft.gui.screen();
         beforeSubEditor.run();
 
         final JsonArray vignettes = new JsonArray();
@@ -189,7 +190,7 @@ final class ConfigFieldBinding {
 
         final JsonObject entry = new JsonObject();
         entry.add("vignettes", vignettes);
-        minecraft.setScreen(new VignetteEditorScreen(parent, new JsonObject(), entry, ItemStack.EMPTY, accent, draft -> {
+        minecraft.gui.setScreen(new VignetteEditorScreen(parent, new JsonObject(), entry, ItemStack.EMPTY, accent, draft -> {
             final List<String> raw = new ArrayList<>();
             if (draft.has("vignettes")) {
                 for (final JsonElement element : draft.getAsJsonArray("vignettes")) {

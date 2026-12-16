@@ -17,7 +17,7 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -160,7 +160,7 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
         addRenderableWidget(new FlatButton(searchX - framesWidth - 8, searchY, framesWidth, 16, Component.translatable("tooltipoverhaul.config.custom_frames"),
                 button -> {
                         panel.applyToFields();
-                        minecraft.setScreen(FrameSourceScreen.editorOrSelector(this, accent));
+                        minecraft.gui.setScreen(FrameSourceScreen.editorOrSelector(this, accent));
                     },
                 accent));
 
@@ -221,7 +221,7 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
 
     @Override
     protected boolean handleKeyPressed(int key, int scancode, int modifiers) {
-        if (key == GLFW.GLFW_KEY_F && GuiInput.hasControlDown() && searchBox != null) {
+        if (key == InputConstants.KEY_F && GuiInput.hasControlDown() && searchBox != null) {
             this.setFocused(searchBox);
             searchBox.setFocused(true);
             return true;

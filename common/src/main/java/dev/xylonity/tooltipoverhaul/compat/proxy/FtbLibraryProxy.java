@@ -36,7 +36,7 @@ public final class FtbLibraryProxy {
             return ItemStack.EMPTY;
         }
 
-        final Screen screen = Minecraft.getInstance().screen;
+        final Screen screen = Minecraft.getInstance().gui.screen();
         if (screen == null || !ScreenTypeProxy.isFtbLibrary(screen)) {
             return ItemStack.EMPTY;
         }

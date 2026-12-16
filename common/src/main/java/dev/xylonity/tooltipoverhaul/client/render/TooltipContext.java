@@ -333,7 +333,7 @@ public class TooltipContext {
     }
 
     public void multiply(Axis axis, float degrees) {
-        this.pose3D.mulPose(axis.rotationDegrees(degrees));
+        this.pose3D.rotate(axis.rotationDegrees(degrees));
         if (axis == Axis.ZP) {
             this.graphics.pose().rotate((float)Math.toRadians(degrees));
         } else if (axis == Axis.ZN) {

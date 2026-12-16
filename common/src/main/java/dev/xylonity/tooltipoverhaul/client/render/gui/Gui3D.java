@@ -5,7 +5,12 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import java.util.Optional;
+import java.util.OptionalDouble;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
@@ -52,11 +57,10 @@ public final class Gui3D {
                         null,
                         target -> {
                             Minecraft minecraft = Minecraft.getInstance();
-                            minecraft.gameRenderer.getLighting().setupFor(state.usesBlockLight() ? Entry.ITEMS_3D : Entry.ITEMS_FLAT);
-                            PoseStack poseStack = poseOf(transform);
-                            FeatureRenderDispatcher dispatcher = minecraft.gameRenderer.getFeatureRenderDispatcher();
-                            state.submit(poseStack, dispatcher.getSubmitNodeStorage(), 15728880, OverlayTexture.NO_OVERLAY, 0);
-                            dispatcher.renderAllFeatures();
+                            minecraft.gameRenderer.lighting().setupFor(state.usesBlockLight() ? Entry.ITEMS_3D : Entry.ITEMS_FLAT);
+                            SubmitNodeStorage storage = new SubmitNodeStorage();
+                            state.submit(poseOf(transform), storage, 15728880, OverlayTexture.NO_OVERLAY, 0);
+                            renderFeatures(target, storage);
                         }
                     );
                 }
@@ -88,13 +92,25 @@ public final class Gui3D {
                 null,
                 target -> {
                     Minecraft minecraft = Minecraft.getInstance();
-                    minecraft.gameRenderer.getLighting().setupFor(Entry.ENTITY_IN_UI);
-                    PoseStack poseStack = poseOf(transform);
-                    FeatureRenderDispatcher features = minecraft.gameRenderer.getFeatureRenderDispatcher();
-                    dispatcher.submit(state, new CameraRenderState(), 0.0, 0.0, 0.0, poseStack, features.getSubmitNodeStorage());
-                    features.renderAllFeatures();
+                    minecraft.gameRenderer.lighting().setupFor(Entry.ENTITY_IN_UI);
+                    SubmitNodeStorage storage = new SubmitNodeStorage();
+                    dispatcher.submit(state, new CameraRenderState(), 0.0, 0.0, 0.0, poseOf(transform), storage);
+                    renderFeatures(target, storage);
                 }
             );
+        }
+    }
+
+    private static void renderFeatures(OffscreenRenderer.Target target, SubmitNodeStorage storage) {
+        FeatureRenderDispatcher dispatcher = Minecraft.getInstance().gameRenderer.featureRenderDispatcher();
+        try (
+            FeatureRenderDispatcher.PreparedFrame frame = dispatcher.prepareFrame(storage);
+            RenderPass pass = RenderSystem.getDevice()
+                .createCommandEncoder()
+                .createRenderPass(() -> "Tooltip Overhaul 3D preview", target.colorView(), Optional.empty(), target.depthView(), OptionalDouble.empty())
+        ) {
+            RenderSystem.bindDefaultUniforms(pass);
+            FeatureRenderDispatcher.renderAllFeatures(pass, frame);
         }
     }
 

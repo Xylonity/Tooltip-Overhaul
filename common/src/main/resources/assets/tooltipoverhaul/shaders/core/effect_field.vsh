@@ -1,7 +1,8 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
-#moj_import <minecraft:dynamictransforms.glsl>
-#moj_import <minecraft:projection.glsl>
+#include <minecraft:dynamictransforms.glsl>
+#include <minecraft:projection.glsl>
 
 // x = field kind, y = time, z = interior visibility, w = variation
 layout(std140) uniform EffectField {
@@ -17,8 +18,8 @@ layout(std140) uniform EffectField {
     vec4 Palette4;
 };
 
-in vec3 Position;
-out vec4 vertexColor;
+layout(location = 0) in vec3 Position;
+layout(location = 0) out vec4 vertexColor;
 
 float smoothValue(float value) {
     float t = clamp(value, 0.0, 1.0);

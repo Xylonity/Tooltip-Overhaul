@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class GuiGraphicsExtractorAccessMixin implements GuiAccess {
     @Shadow
     @Final
-    private GuiRenderState guiRenderState;
+    public GuiRenderState guiRenderState;
     @Shadow
     @Final
     private Matrix3x2fStack pose;

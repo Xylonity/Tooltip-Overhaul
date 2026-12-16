@@ -68,7 +68,7 @@ public class EquippedContextCalculator {
         }
 
         InputConstants.Key compareKey = ((KeyMappingAccessor) TooltipOverhaulKeyMappings.COMPARE_TOOLTIP).tooltipoverhaul$key();
-        return !compareKey.equals(InputConstants.UNKNOWN) && InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), compareKey.getValue());
+        return !compareKey.equals(InputConstants.UNKNOWN) && InputConstants.isKeyDown(compareKey.getValue());
     }
 
 }

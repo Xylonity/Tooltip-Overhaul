@@ -1,5 +1,7 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import net.minecraft.locale.Language;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -578,7 +580,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
     private static String fieldDescription(String key) {
         String descriptionKey = "tooltipoverhaul.config.frames.field." + key + ".desc";
-        return I18n.exists(descriptionKey) ? I18n.get(descriptionKey, new Object[0]) : "";
+        return Language.getInstance().has(descriptionKey) ? I18n.get(descriptionKey, new Object[0]) : "";
     }
 
     private static String[] withInherit(String[] options) {
@@ -590,14 +592,14 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
     static String fieldLabel(String key) {
         String langKey = "tooltipoverhaul.config.frames.field." + key;
-        return I18n.exists(langKey)
+        return Language.getInstance().has(langKey)
             ? I18n.get(langKey, new Object[0])
             : ConfigScreenStyle.prettify(key.replaceAll("([a-z0-9])([A-Z])", "$1 $2").toLowerCase(Locale.ROOT));
     }
 
     private static String optionLabel(String value) {
         String key = "tooltipoverhaul.config.frames.option." + value;
-        return I18n.exists(key) ? I18n.get(key, new Object[0]) : ConfigScreenStyle.prettify(value);
+        return Language.getInstance().has(key) ? I18n.get(key, new Object[0]) : ConfigScreenStyle.prettify(value);
     }
 
     private String readChoice(JsonObject entry, FrameFieldSchema.FieldSpec spec, String[] options) {
@@ -1190,12 +1192,12 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
     @Override
     protected boolean handleMouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0 && this.overListSplitter(mouseX, mouseY)) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && this.overListSplitter(mouseX, mouseY)) {
             this.applyFocused();
             this.draggingListSplitter = true;
             this.hoveredRow = null;
             return true;
-        } else if (button == 0 && this.overPreviewSplitter(mouseX, mouseY)) {
+        } else if (button == InputConstants.MOUSE_BUTTON_LEFT && this.overPreviewSplitter(mouseX, mouseY)) {
             this.applyFocused();
             this.draggingPreviewSplitter = true;
             this.hoveredRow = null;
@@ -1208,7 +1210,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         } else {
             ConfigScroll.Geometry formBar = this.formBarGeometry();
             if (formBar != null
-                && button == 0
+                && button == InputConstants.MOUSE_BUTTON_LEFT
                 && mouseX >= this.formRight() - 10
                 && mouseX < this.formRight()
                 && mouseY >= formBar.top()
@@ -1222,7 +1224,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
                 return true;
             } else if (mouseX >= this.formLeft() && mouseX < this.formRight() && mouseY >= this.formTop() && mouseY < this.formBottom()) {
-                if (button == 0 && this.selectedEntry() != null && this.sectionTabs.mouseClicked(mouseX, mouseY)) {
+                if (button == InputConstants.MOUSE_BUTTON_LEFT && this.selectedEntry() != null && this.sectionTabs.mouseClicked(mouseX, mouseY)) {
                     this.applyFocused();
                     this.applySection(this.sectionTabs.selected());
                     ConfigScreenStyle.playClickSound();
@@ -1230,7 +1232,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
                 } else {
                     for (FrameEditorScreen.FieldRow row : this.visibleRows) {
                         for (int[] hit : row.swatchHits) {
-                            if (mouseX >= hit[0] && mouseX < hit[0] + hit[3] && mouseY >= hit[1] && mouseY < hit[1] + hit[3] && button == 0) {
+                            if (mouseX >= hit[0] && mouseX < hit[0] + hit[3] && mouseY >= hit[1] && mouseY < hit[1] + hit[3] && button == InputConstants.MOUSE_BUTTON_LEFT) {
                                 if (hit[2] == -4) {
                                     this.resetRow(row);
                                 } else if (hit[2] == -2) {
@@ -1282,12 +1284,12 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
     @Override
     protected boolean handleMouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (this.draggingListSplitter && button == 0) {
+        if (this.draggingListSplitter && button == InputConstants.MOUSE_BUTTON_LEFT) {
             this.panelLayout.resizeLeft(mouseX);
             this.layoutEntryButtons();
             this.formScroll = Mth.clamp(this.formScroll, 0.0, this.maxFormScroll());
             return true;
-        } else if (this.draggingPreviewSplitter && button == 0) {
+        } else if (this.draggingPreviewSplitter && button == InputConstants.MOUSE_BUTTON_LEFT) {
             this.panelLayout.resizeRight(mouseX);
             this.previewPanel.setBounds(this.previewLeft(), this.formTop(), this.previewWidth(), this.formBottom() - this.formTop());
             this.previewPanel.clampPan();
@@ -1311,7 +1313,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
     @Override
     protected boolean handleMouseReleased(double mouseX, double mouseY, int button) {
-        if (button != 0 || !this.draggingListSplitter && !this.draggingPreviewSplitter) {
+        if (button != InputConstants.MOUSE_BUTTON_LEFT || !this.draggingListSplitter && !this.draggingPreviewSplitter) {
             if (this.entryList != null && this.entryList.mouseReleased(GuiInput.click(mouseX, mouseY, button))) {
                 return true;
             } else {
@@ -1342,28 +1344,28 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
     @Override
     protected boolean handleKeyPressed(int key, int scancode, int modifiers) {
-        if (this.entryList != null && this.entryList.isDraggingEntry() && key == 256) {
+        if (this.entryList != null && this.entryList.isDraggingEntry() && key == InputConstants.KEY_ESCAPE) {
             this.entryList.cancelDrag();
             return true;
-        } else if (key == 70 && GuiInput.hasControlDown() && this.searchBox != null) {
+        } else if (key == InputConstants.KEY_F && GuiInput.hasControlDown() && this.searchBox != null) {
             this.applyFocused();
             this.setFocused(this.searchBox);
             this.searchBox.setFocused(true);
             return true;
-        } else if (GuiInput.hasControlDown() && key == 83) {
+        } else if (GuiInput.hasControlDown() && key == InputConstants.KEY_S) {
             this.applyFocused();
             this.save();
             return true;
-        } else if (!GuiInput.hasAltDown() || key != 265 && key != 264) {
-            if (!GuiInput.hasControlDown() || key != 266 && key != 267) {
+        } else if (!GuiInput.hasAltDown() || key != InputConstants.KEY_UP && key != InputConstants.KEY_DOWN) {
+            if (!GuiInput.hasControlDown() || key != InputConstants.KEY_PAGEUP && key != InputConstants.KEY_PAGEDOWN) {
                 if (this.focusedBox != null && this.focusedBox.keyPressed(GuiInput.key(key, scancode, modifiers))) {
                     return true;
                 } else {
-                    return this.focusedBox != null && this.focusedBox.isFocused() && key != 256 ? true : super.handleKeyPressed(key, scancode, modifiers);
+                    return this.focusedBox != null && this.focusedBox.isFocused() && key != InputConstants.KEY_ESCAPE ? true : super.handleKeyPressed(key, scancode, modifiers);
                 }
             } else {
                 this.applyFocused();
-                if (this.sectionTabs.cycle(key == 266 ? -1 : 1)) {
+                if (this.sectionTabs.cycle(key == InputConstants.KEY_PAGEUP ? -1 : 1)) {
                     this.applySection(this.sectionTabs.selected());
                     ConfigScreenStyle.playClickSound();
                 }
@@ -1371,7 +1373,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
                 return true;
             }
         } else {
-            this.moveEntry(this.selected + (key == 265 ? -1 : 1));
+            this.moveEntry(this.selected + (key == InputConstants.KEY_UP ? -1 : 1));
             this.rebuildRows();
             if (this.entryList != null) {
                 this.entryList.setSelectedIndex(this.selected);
@@ -1781,6 +1783,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
                         try {
                             FrameEditorScreen.this.minecraft
+                                .gui
                                 .setScreen(
                                     new EffectEditorScreen(
                                         FrameEditorScreen.this,
@@ -1820,6 +1823,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
                         try {
                             FrameEditorScreen.this.minecraft
+                                .gui
                                 .setScreen(
                                     new VignetteEditorScreen(
                                         FrameEditorScreen.this,

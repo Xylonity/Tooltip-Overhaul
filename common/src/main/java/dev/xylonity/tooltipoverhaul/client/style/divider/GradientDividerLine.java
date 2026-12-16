@@ -1,6 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.style.divider;
 
-import com.mojang.blaze3d.vertex.VertexFormat.Mode;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import dev.xylonity.tooltipoverhaul.client.layer.impl.DividerLineLayer;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
 import dev.xylonity.tooltipoverhaul.client.render.gui.GuiMesh;
@@ -14,7 +14,7 @@ public class GradientDividerLine implements DividerLineLayer {
         int x = (int)(position.x + context.getTooltipSize().x * 0.1F);
         int paddingX = context.getPaddingX();
         int width = (int)((int)context.getTooltipSize().x - context.getTooltipSize().x * 0.2F);
-        GuiMesh buf = GuiMesh.begin(context.getGraphics(), Mode.QUADS);
+        GuiMesh buf = GuiMesh.begin(context.getGraphics(), PrimitiveTopology.QUADS);
         int baseColor = ColorUtils.getDividerLineColor(context);
         int r = baseColor >>> 16 & 0xFF;
         int g = baseColor >>> 8 & 0xFF;

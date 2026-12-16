@@ -15,11 +15,11 @@ public class GuiTextRenderStateMixin {
     @Shadow
     @Final
     @Mutable
-    public int color;
+    private int color;
     @Shadow
     @Final
     @Mutable
-    public int backgroundColor;
+    private int backgroundColor;
 
     @Inject(
         method = {"<init>"},

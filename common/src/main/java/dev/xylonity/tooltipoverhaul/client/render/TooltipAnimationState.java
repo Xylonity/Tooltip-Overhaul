@@ -77,7 +77,7 @@ public final class TooltipAnimationState {
      * are superseded by their own entry from the last frame)
      */
     public static void hudTick() {
-        if (Minecraft.getInstance().screen == null) {
+        if (Minecraft.getInstance().gui.screen() == null) {
             frameCounter++;
         }
 

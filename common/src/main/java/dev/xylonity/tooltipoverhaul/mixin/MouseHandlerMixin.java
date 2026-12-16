@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 @Mixin(value = MouseHandler.class, priority = 1)
 public abstract class MouseHandlerMixin {
@@ -41,7 +41,7 @@ public abstract class MouseHandlerMixin {
             return;
         }
 
-        if (window == client.getWindow().handle() && action == GLFW.GLFW_PRESS && TooltipOverhaulKeyMappings.handleConfigMouseShortcut(client, button)) {
+        if (window == client.getWindow().handle() && action == InputConstants.PRESS && TooltipOverhaulKeyMappings.handleConfigMouseShortcut(client, button)) {
             ci.cancel();
         }
 
@@ -60,7 +60,7 @@ public abstract class MouseHandlerMixin {
             return;
         }
 
-        if (minecraft.screen == null) {
+        if (minecraft.gui.screen() == null) {
             if (TooltipScrollState.isIsActive()) {
                 TooltipScrollState.reset();
             }
@@ -70,7 +70,7 @@ public abstract class MouseHandlerMixin {
 
         if (TooltipScrollState.shouldCaptureScroll()) {
             // Container items use the wheel themselves
-            if (tooltipoverhaul$hoveredStackHasImage(minecraft.screen)) {
+            if (tooltipoverhaul$hoveredStackHasImage(minecraft.gui.screen())) {
                 tooltipoverhaul$deferredDy = dy;
                 return;
             }

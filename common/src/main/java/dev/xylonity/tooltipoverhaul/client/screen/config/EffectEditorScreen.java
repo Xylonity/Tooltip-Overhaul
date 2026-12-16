@@ -1,5 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import net.minecraft.locale.Language;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.xylonity.tooltipoverhaul.client.frame.FrameTemplates;
@@ -159,7 +160,7 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
             final int slot = i;
             final float fallback = parameter == null ? 1f : parameter.defaultValue();
             addControl(sliders[i], text("effect_" + key),
-                    I18n.exists(descriptionKey) ? I18n.get(descriptionKey) : "",
+                    Language.getInstance().has(descriptionKey) ? I18n.get(descriptionKey) : "",
                     camelKey, () -> {sliders[slot].setValueRaw(fallback);syncControls();
             });
 
@@ -284,7 +285,7 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
 
     private String effectName(String id) {
         final String translation = "tooltipoverhaul.effect." + id;
-        if (I18n.exists(translation)) {
+        if (Language.getInstance().has(translation)) {
             return Component.translatable(translation).getString();
         }
 

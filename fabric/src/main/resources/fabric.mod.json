@@ -26,7 +26,8 @@
         ]
     },
     "mixins": [
-        "tooltipoverhaul.mixins.json"
+        "tooltipoverhaul.mixins.json",
+        "tooltipoverhaul.fabric.mixins.json"
     ],
     "depends": {
         "fabricloader": ">=${fabric_loader_version}",

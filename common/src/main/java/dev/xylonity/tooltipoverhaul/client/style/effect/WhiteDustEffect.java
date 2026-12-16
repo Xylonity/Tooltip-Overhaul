@@ -1,6 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.style.effect;
 
-import com.mojang.blaze3d.vertex.VertexFormat.Mode;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import dev.xylonity.tooltipoverhaul.client.layer.impl.EffectLayer;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
 import dev.xylonity.tooltipoverhaul.client.render.gui.GuiMesh;
@@ -37,7 +37,7 @@ public class WhiteDustEffect implements EffectLayer {
     }
 
     private void renderDust(GuiGraphicsExtractor graphics, float centerX, float centerY, float radius, float tGlobal) {
-        GuiMesh buf = GuiMesh.begin(graphics, Mode.QUADS, GuiMesh.Blend.ADDITIVE);
+        GuiMesh buf = GuiMesh.begin(graphics, PrimitiveTopology.QUADS, GuiMesh.Blend.ADDITIVE);
 
         for (int index = 0; index < Math.round(32.0F * EffectRuntime.density()); index++) {
             float[] particle = PARTICLES[index % PARTICLES.length];
@@ -119,7 +119,7 @@ public class WhiteDustEffect implements EffectLayer {
     }
 
     private void drawStar(GuiGraphicsExtractor graphics, float centerX, float centerY, float size, int color, float alphaMult) {
-        GuiMesh bufferBuilder = GuiMesh.begin(graphics, Mode.TRIANGLE_FAN, GuiMesh.Blend.ADDITIVE);
+        GuiMesh bufferBuilder = GuiMesh.begin(graphics, PrimitiveTopology.TRIANGLE_FAN, GuiMesh.Blend.ADDITIVE);
         int alpha = AnimationUtils.clamp255((int)(ColorUtils.alpha(color) * alphaMult));
         bufferBuilder.addVertex(centerX, centerY, 0.0F)
             .setColor(ColorUtils.red(color), ColorUtils.green(color), ColorUtils.blue(color), EffectRuntime.alpha(alpha));

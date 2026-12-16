@@ -1,6 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.style.vignette;
 
-import com.mojang.blaze3d.vertex.VertexFormat.Mode;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import dev.xylonity.tooltipoverhaul.client.layer.impl.VignetteLayer;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
 import dev.xylonity.tooltipoverhaul.client.render.gui.GuiMesh;
@@ -33,7 +33,7 @@ public class CircularVignette implements VignetteLayer {
         int color = this.vignetteEntry.color();
         context.getGraphics().pose().pushMatrix();
         context.getGraphics().pose().translate(anchorPositionX, anchorPositionY);
-        GuiMesh buffer = GuiMesh.begin(context.getGraphics(), Mode.TRIANGLE_FAN, GuiMesh.Blend.ADDITIVE);
+        GuiMesh buffer = GuiMesh.begin(context.getGraphics(), PrimitiveTopology.TRIANGLE_FAN, GuiMesh.Blend.ADDITIVE);
         context.getGraphics().pose().popMatrix();
         buffer.addVertex(0.0F, 0.0F, 0.0F).setColor(ColorUtils.red(color), ColorUtils.green(color), ColorUtils.blue(color), ColorUtils.alpha(color));
 

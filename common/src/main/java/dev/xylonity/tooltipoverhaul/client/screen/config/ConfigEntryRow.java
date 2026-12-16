@@ -1,5 +1,7 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.locale.Language;
 import dev.xylonity.tooltipoverhaul.config.TooltipsConfig;
 import dev.xylonity.tooltipoverhaul.config.parser.ConfigColorParser;
 import dev.xylonity.tooltipoverhaul.config.wrapper.ConfigEntry;
@@ -58,7 +60,7 @@ final class ConfigEntryRow extends ConfigFormEntry {
 
     private static Component label(Field field) {
         final String key = entryTranslationKey(field);
-        return I18n.exists(key) ? Component.translatable(key) : Component.literal(prettify(field.getName()));
+        return Language.getInstance().has(key) ? Component.translatable(key) : Component.literal(prettify(field.getName()));
     }
 
     private static String description(Field field, ConfigEntry meta) {
@@ -208,7 +210,7 @@ final class ConfigEntryRow extends ConfigFormEntry {
     }
 
     boolean clickedReset(double mouseX, double mouseY, int button, int rowLeft, int rowTop, int rowWidth) {
-        if (button != 0 || hoverAnim <= 0.3f || defaultValue == null || widget == null) {
+        if (button != InputConstants.MOUSE_BUTTON_LEFT || hoverAnim <= 0.3f || defaultValue == null || widget == null) {
             return false;
         }
 

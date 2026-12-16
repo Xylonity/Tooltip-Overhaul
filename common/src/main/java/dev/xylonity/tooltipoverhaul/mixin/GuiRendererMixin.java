@@ -1,7 +1,6 @@
 package dev.xylonity.tooltipoverhaul.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import dev.xylonity.tooltipoverhaul.client.render.gui.ColorModulator;
 import dev.xylonity.tooltipoverhaul.client.render.gui.ModulatedItem;
 import dev.xylonity.tooltipoverhaul.client.render.gui.OffscreenRenderer;
@@ -28,7 +27,7 @@ public class GuiRendererMixin {
         method = {"render"},
         at = {@At("TAIL")}
     )
-    private void tooltipoverhaul$endFrame(GpuBufferSlice fogBuffer, CallbackInfo ci) {
+    private void tooltipoverhaul$endFrame(CallbackInfo ci) {
         OffscreenRenderer.endFrame();
         ColorModulator.reset();
     }
@@ -37,7 +36,7 @@ public class GuiRendererMixin {
         method = {"submitBlitFromItemAtlas"},
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/state/gui/BlitRenderState;<init>(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/client/gui/render/TextureSetup;Lorg/joml/Matrix3x2f;IIIIFFFFILnet/minecraft/client/gui/navigation/ScreenRectangle;Lnet/minecraft/client/gui/navigation/ScreenRectangle;)V"
+            target = "Lnet/minecraft/client/renderer/state/gui/BlitRenderState;<init>(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/client/gui/render/TextureSetup;Lorg/joml/Matrix3x2fc;IIIIFFFFILnet/minecraft/client/gui/navigation/ScreenRectangle;Lnet/minecraft/client/gui/navigation/ScreenRectangle;)V"
         ),
         index = 11
     )

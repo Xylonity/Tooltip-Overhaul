@@ -1,5 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.xylonity.tooltipoverhaul.client.util.ColorUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -190,7 +191,7 @@ final class ColorLevelPicker implements ConfigModal {
         if (mouseX < this.x || mouseX >= this.x + this.width || mouseY < this.y || mouseY >= this.y + this.height) {
             this.closed = true;
             return true;
-        } else if (button != 0) {
+        } else if (button != InputConstants.MOUSE_BUTTON_LEFT) {
             return true;
         } else {
             if (mouseY >= this.svY() && mouseY < this.svY() + 84 && mouseX >= this.svX() && mouseX < this.svX() + 134) {
@@ -258,9 +259,9 @@ final class ColorLevelPicker implements ConfigModal {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
-        int scancode = event.scancode();
+        int scancode = event.keycode();
         int modifiers = event.modifiers();
-        if (key == 256 || key == 257 || key == 335) {
+        if (key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
             this.closed = true;
             return true;
         } else if (this.hexBox.isFocused()) {

@@ -1,5 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.xylonity.tooltipoverhaul.client.util.ColorUtils;
 import dev.xylonity.tooltipoverhaul.client.util.GuiInput;
 import java.util.Locale;
@@ -39,7 +40,7 @@ final class ConfigSlider extends AbstractWidget {
         double mouseX = event.x();
         double mouseY = event.y();
         int button = event.button();
-        if (button == 1 && this.active && this.visible && this.isMouseOver(mouseX, mouseY)) {
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT && this.active && this.visible && this.isMouseOver(mouseX, mouseY)) {
             if (!this.editing) {
                 this.editing = true;
                 this.editBuffer = this.formatCurrent();
@@ -108,17 +109,17 @@ final class ConfigSlider extends AbstractWidget {
 
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
-        int scanCode = event.scancode();
+        int scanCode = event.keycode();
         int modifiers = event.modifiers();
         if (!this.editing) {
             return false;
         } else {
-            if (key == 257 || key == 335) {
+            if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                 this.commitEdit();
-            } else if (key == 256) {
+            } else if (key == InputConstants.KEY_ESCAPE) {
                 this.editing = false;
             } else {
-                if (key != 259) {
+                if (key != InputConstants.KEY_BACKSPACE) {
                     return false;
                 }
 

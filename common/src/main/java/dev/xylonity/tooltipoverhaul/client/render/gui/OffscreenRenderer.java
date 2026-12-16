@@ -1,13 +1,14 @@
 package dev.xylonity.tooltipoverhaul.client.render.gui;
 
 import com.mojang.blaze3d.ProjectionType;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.systems.GpuDevice;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.textures.TextureFormat;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.api.GpuFormat;
+import net.minecraft.client.gui.render.GuiRenderer;
 import dev.xylonity.tooltipoverhaul.TooltipOverhaul;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -126,19 +127,14 @@ public final class OffscreenRenderer {
             try {
                 for (OffscreenRenderer.Pending pending : jobs) {
                     OffscreenRenderer.Target target = pending.target;
-                    RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(target.color, 0, target.depth, 1.0);
+                    // 26.3 uses reverse-Z, so depth is cleared to 0 and the projection maps near to 1
+                    RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(target.color, GuiRenderer.CLEAR_COLOR, target.depth, 0.0);
                     RenderSystem.setProjectionMatrix(projectionBuffer.getBuffer(target.projection()), ProjectionType.ORTHOGRAPHIC);
-                    RenderSystem.outputColorTextureOverride = target.colorView;
-                    RenderSystem.outputDepthTextureOverride = target.depthView;
 
                     try {
                         pending.job.render(target);
-                        Minecraft.getInstance().renderBuffers().bufferSource().endBatch();
                     } catch (Throwable var13) {
                         TooltipOverhaul.LOGGER.error("Offscreen tooltip render failed", var13);
-                    } finally {
-                        RenderSystem.outputColorTextureOverride = null;
-                        RenderSystem.outputDepthTextureOverride = null;
                     }
                 }
             } finally {
@@ -199,9 +195,9 @@ public final class OffscreenRenderer {
             GpuDevice device = RenderSystem.getDevice();
             this.width = width;
             this.height = height;
-            this.color = device.createTexture(() -> "Tooltip Overhaul offscreen color", 13, TextureFormat.RGBA8, width, height, 1, 1);
+            this.color = device.createTexture(() -> "Tooltip Overhaul offscreen color", 13, GpuFormat.RGBA8_UNORM, width, height, 1, 1);
             this.colorView = device.createTextureView(this.color);
-            this.depth = device.createTexture(() -> "Tooltip Overhaul offscreen depth", 9, TextureFormat.DEPTH32, width, height, 1, 1);
+            this.depth = device.createTexture(() -> "Tooltip Overhaul offscreen depth", 9, GpuFormat.D32_FLOAT, width, height, 1, 1);
             this.depthView = device.createTextureView(this.depth);
         }
 
@@ -238,7 +234,7 @@ public final class OffscreenRenderer {
         }
 
         public Matrix4f projection() {
-            return new Matrix4f().setOrtho(this.x0, this.x1, this.y1, this.y0, -1000.0F, 1000.0F, RenderSystem.getDevice().isZZeroToOne());
+            return new Matrix4f().setOrtho(this.x0, this.x1, this.y1, this.y0, 1000.0F, -1000.0F, RenderSystem.getDevice().getDeviceInfo().isZZeroToOne());
         }
 
         @Override

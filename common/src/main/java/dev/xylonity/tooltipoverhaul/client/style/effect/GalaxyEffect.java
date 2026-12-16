@@ -1,6 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.style.effect;
 
-import com.mojang.blaze3d.vertex.VertexFormat.Mode;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import dev.xylonity.tooltipoverhaul.client.layer.impl.EffectLayer;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
 import dev.xylonity.tooltipoverhaul.client.render.gui.GuiMesh;
@@ -53,7 +53,7 @@ public class GalaxyEffect implements EffectLayer {
         int[] colors = new int[]{EffectRuntime.color(0, -2011557824), EffectRuntime.color(0, -582344576), EffectRuntime.color(0, -15070674)};
 
         for (int layer = 0; layer < 3; layer++) {
-            GuiMesh bufferBuilder = GuiMesh.begin(graphics, Mode.TRIANGLE_FAN, GuiMesh.Blend.ADDITIVE);
+            GuiMesh bufferBuilder = GuiMesh.begin(graphics, PrimitiveTopology.TRIANGLE_FAN, GuiMesh.Blend.ADDITIVE);
             float radius = radii[layer];
             int color = colors[layer];
             int alpha = layer == 0 ? 120 : (layer == 1 ? 180 : 220);
@@ -75,7 +75,7 @@ public class GalaxyEffect implements EffectLayer {
     }
 
     private void renderParticles(EffectClip clip, GuiGraphicsExtractor graphics, float centerX, float centerY, float maxRadius, float time) {
-        GuiMesh bufferBuilder = GuiMesh.begin(graphics, Mode.TRIANGLES, GuiMesh.Blend.ADDITIVE);
+        GuiMesh bufferBuilder = GuiMesh.begin(graphics, PrimitiveTopology.TRIANGLES, GuiMesh.Blend.ADDITIVE);
         EffectCanvas canvas = new EffectCanvas(bufferBuilder, centerX - maxRadius, centerY - maxRadius, maxRadius * 2.0F, maxRadius * 2.0F, time * 12.0, 1.0F);
 
         for (int index = 0; index < Math.round(120.0F * EffectRuntime.density()); index++) {
@@ -92,7 +92,7 @@ public class GalaxyEffect implements EffectLayer {
     }
 
     private void renderSpirals(EffectClip clip, GuiGraphicsExtractor graphics, float centerX, float centerY, float maxRadius, float time) {
-        GuiMesh bufferBuilder = GuiMesh.begin(graphics, Mode.TRIANGLES, GuiMesh.Blend.ADDITIVE);
+        GuiMesh bufferBuilder = GuiMesh.begin(graphics, PrimitiveTopology.TRIANGLES, GuiMesh.Blend.ADDITIVE);
         EffectCanvas canvas = new EffectCanvas(bufferBuilder, centerX - maxRadius, centerY - maxRadius, maxRadius * 2.0F, maxRadius * 2.0F, time * 12.0, 1.0F);
         int arms = (int)EffectCanvas.parameter(EffectParameter.ARM_COUNT);
 
@@ -125,7 +125,7 @@ public class GalaxyEffect implements EffectLayer {
     }
 
     private void renderStars(EffectClip clip, GuiGraphicsExtractor graphics, float centerX, float centerY, float maxRadius, float time) {
-        GuiMesh bufferBuilder = GuiMesh.begin(graphics, Mode.TRIANGLES, GuiMesh.Blend.ADDITIVE);
+        GuiMesh bufferBuilder = GuiMesh.begin(graphics, PrimitiveTopology.TRIANGLES, GuiMesh.Blend.ADDITIVE);
         EffectCanvas canvas = new EffectCanvas(bufferBuilder, centerX - maxRadius, centerY - maxRadius, maxRadius * 2.0F, maxRadius * 2.0F, time * 12.0, 1.0F);
 
         for (int i = 0; i < Math.round(STARS.length * EffectRuntime.density()); i++) {
@@ -156,7 +156,7 @@ public class GalaxyEffect implements EffectLayer {
     private void renderCore2(EffectClip clip, GuiGraphicsExtractor graphics, float centerX, float centerY, float maxRadius, float time) {
         float pulse = 0.92F + 0.08F * (float)Math.sin(time * Math.PI * 3.0);
         float coreRadius = maxRadius * 0.12F * pulse;
-        GuiMesh bufferBuilder = GuiMesh.begin(graphics, Mode.TRIANGLES, GuiMesh.Blend.ADDITIVE);
+        GuiMesh bufferBuilder = GuiMesh.begin(graphics, PrimitiveTopology.TRIANGLES, GuiMesh.Blend.ADDITIVE);
         EffectCanvas canvas = new EffectCanvas(bufferBuilder, centerX - maxRadius, centerY - maxRadius, maxRadius * 2.0F, maxRadius * 2.0F, time * 12.0, 1.0F);
         canvas.glow(centerX, centerY, coreRadius * 1.9F, EffectRuntime.color(0, -15070674), 0.85F);
         clip.draw(bufferBuilder);

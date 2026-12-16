@@ -1,5 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -637,11 +638,11 @@ final class FramePreviewPanel {
         int button = event.button();
         if (!this.contains(mouseX, mouseY)) {
             return false;
-        } else if (button == 1) {
+        } else if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
             this.resetViewAndAnimations();
             return true;
         } else {
-            if (button == 0) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                 int control = this.headerControl(mouseX, mouseY);
                 if (control >= 0) {
                     if (control < 2) {
@@ -668,7 +669,7 @@ final class FramePreviewPanel {
                 }
             }
 
-            if (button == 0 && mouseY >= this.stageTop() && mouseY < this.stageBottom()) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT && mouseY >= this.stageTop() && mouseY < this.stageBottom()) {
                 this.panning = true;
                 return true;
             } else {
