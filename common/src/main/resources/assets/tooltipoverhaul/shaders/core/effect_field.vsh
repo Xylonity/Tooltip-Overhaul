@@ -17,6 +17,7 @@ uniform vec3 Palette2;
 uniform vec3 Palette3;
 uniform vec3 Palette4;
 out vec4 vertexColor;
+out vec2 fieldPosition;
 
 float smoothValue(float value) {
     float t = clamp(value, 0.0, 1.0);
@@ -191,6 +192,15 @@ vec4 astral(float u, float v, float pixelSize) {
 
 void main() {
     vec2 p = Position.xy;
+
+    fieldPosition = p;
+
+    // and the rest of the fields are shaded per pixel
+    if (FieldKind >= 5) {
+        vertexColor = vec4(0.0);
+        gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
+        return;
+    }
 
     vec4 sampleColor;
 
