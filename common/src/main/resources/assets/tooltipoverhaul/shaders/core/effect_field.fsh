@@ -52,6 +52,16 @@ vec2 swirl(vec2 p, float time, float strength) {
     return p;
 }
 
+// progress of an entrance that takes these seconds and slower towards the end
+float entrance(float seconds) {
+    float left = 1.0 - min(1.0, HoverTime / seconds);
+    return 1.0 - left * left * left;
+}
+
+float bell(float value) {
+    return exp(-value * value);
+}
+
 void main() {
     fragColor = vertexColor * ColorModulator;
 }
