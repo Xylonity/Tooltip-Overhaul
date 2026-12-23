@@ -73,6 +73,25 @@ vec4 smoke(vec2 p) {
     return vec4(color, density * 0.52);
 }
 
+vec4 undersea(vec2 p) {
+    float t = FieldTime * 0.16;
+    float down = p.y / CanvasSize.y;
+    float opened = entrance(1.4);
+    vec2 ray = p - vec2(CanvasSize.x * 0.68, -max(CanvasSize.y, 60.0) * 0.55);
+    float angle = ray.x / ray.y * 3.1 / FieldFlow.x;
+
+    // Divided into two layers
+    float shafts = fieldNoise(vec2(angle * 2.2 + t, t * 0.8 + 3.0) + PatternPhase.xy) * fieldNoise(vec2(angle * 4.7 - t * 1.4, t + 20.0)) * 2.2;
+    float side = bell((p.x / CanvasSize.x - 0.68) / 0.42), light = smoothValue((shafts - 0.3) / 0.9) * side * exp(-down * 1.7);
+
+    // Surface
+    float ripple = sin(p.x * 0.11 / FieldFlow.x + sin(p.x * 0.047 + t * 5.0) * 2.0 - t * 4.0) * 1.1 + sin(p.x * 0.23 + t * 7.0) * 0.5;
+    float surface = exp(-max(p.y - 1.5 - ripple, 0.0) / 2.6) * (0.35 + 0.65 * side);
+
+    vec3 color = mixColor(mixColor(Palette1, Palette0, light * 1.8 + surface), Palette2, light * 0.7 + surface * 0.5 - 0.1);
+    return vec4(color, (light * 0.5 + surface * 0.34 + 0.12 * exp(-down * 2.4)) * opened);
+}
+
 vec4 shade(vec2 p) {
     if (FieldKind == 5) {
         return smoke(p);
