@@ -144,6 +144,25 @@ public final class EffectCanvas {
     }
 
     /**
+     * Bell curve with its top at zero
+     */
+    public static float hill(float value) {
+        return (float) Math.exp(-value * value);
+    }
+
+    /**
+     * Bends a point as if it was dragged by a fluid
+     */
+    public static Point swirl(double x, double y, double time, float strength, int passes) {
+        for (int pass = 1; pass <= passes; pass++) {
+            x += 0.85 * strength / pass * Math.sin(pass * 1.25 * y + time * 0.7 + pass * 1.9);
+            y += 0.7 * strength / pass * Math.sin(pass * 1.15 * x - time * 0.5 + pass * 2.7);
+        }
+
+        return new Point((float) x, (float) y);
+    }
+
+    /**
      * Mostly to specify a particle cap among big tooltips
      */
     public int particleCount(int reference) {
