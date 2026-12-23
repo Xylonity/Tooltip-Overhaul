@@ -6,7 +6,11 @@ public enum EffectField {
     PRISM(0.85f, 30000, 360, false),
     AURORA(1, 18000, 300, true),
     FLUORITE(1, 18000, 300, true),
-    ASTRAL(1, 18000, 300, true);
+    ASTRAL(1, 18000, 300, true),
+
+    // Shaded per pixel so the whole tooltip is a single quad
+    SMOKE(1, 1, 1, true),
+    UNDERSEA(1, 1, 1, true);
 
     private final float minimumStep;
     private final int cells, longestSide;
