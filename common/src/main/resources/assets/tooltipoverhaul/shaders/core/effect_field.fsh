@@ -77,10 +77,27 @@ vec4 shade(vec2 p) {
     if (FieldKind == 5) {
         return smoke(p);
     }
-    
+
     return undersea(p);
 }
 
 void main() {
-    fragColor = vertexColor * ColorModulator;
+    if (FieldKind < 5) {
+        fragColor = vertexColor * ColorModulator;
+        return;
+    }
+
+    vec2 p = fieldPosition;
+    vec4 color = shade(p);
+
+    float inset = min(min(p.x, CanvasSize.x - p.x), min(p.y, CanvasSize.y - p.y));
+    float alpha = clamp(color.a, 0.0, 1.0) * (1.0 - (1.0 - InteriorVisibility) * smoothValue(inset / 10.0)) * FieldControls.w;
+    if (alpha < 0.002) {
+        discard;
+    }
+
+    // Less than one color step of noise, which hides the banding on such dark gradients
+    // From xordev's dithering algorithm https://blog.demofox.org/2022/01/01/interleaved-gradient-noise-a-different-kind-of-low-discrepancy-sequence/
+    float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+    fragColor = vec4(color.rgb / 255.0 + dither / (255.0 * max(alpha, 0.02)), alpha) * ColorModulator;
 }
