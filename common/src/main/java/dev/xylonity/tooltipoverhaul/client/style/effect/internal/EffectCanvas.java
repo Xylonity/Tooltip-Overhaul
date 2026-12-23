@@ -63,6 +63,7 @@ public final class EffectCanvas {
     public final float cx;
     public final float cy;
     public final double time;
+    public final EffectSubject subject;
 
     private final float interiorVisibility;
     private final float intensity;
@@ -87,10 +88,10 @@ public final class EffectCanvas {
     }
 
     public EffectCanvas(VertexConsumer buffer, Matrix4f pose, float x, float y, float width, float height, double time, float interiorVisibility) {
-        this(buffer, pose, x, y, width, height, time, interiorVisibility, false);
+        this(buffer, pose, x, y, width, height, time, interiorVisibility, false, EffectSubject.NONE);
     }
 
-    public EffectCanvas(VertexConsumer buffer, Matrix4f pose, float x, float y, float width, float height, double time, float interiorVisibility, boolean clipped) {
+    public EffectCanvas(VertexConsumer buffer, Matrix4f pose, float x, float y, float width, float height, double time, float interiorVisibility, boolean clipped, EffectSubject subject) {
         this.buffer = buffer;
         this.pose = pose;
         this.left = x;
@@ -102,6 +103,7 @@ public final class EffectCanvas {
         this.cx = x + width * 0.5f;
         this.cy = y + height * 0.5f;
         this.time = time;
+        this.subject = subject;
         this.interiorVisibility = clamp(interiorVisibility);
         this.intensity = EffectRuntime.intensity();
         this.size = parameter(EffectParameter.SIZE);
@@ -387,6 +389,48 @@ public final class EffectCanvas {
     }
 
     /**
+     * Surface over the whole canvas and sampled on a grid.
+     * The coordinates start at the top left corner
+     */
+    public void surface(int cells, SurfaceSample sample) {
+        final float step = Math.max(2, (float) Math.sqrt(width * height / cells));
+        final int columns = Math.max(1, (int) Math.ceil(width / step));
+        final int rows = Math.max(1, (int) Math.ceil(height / step));
+        final float cellWidth = width / columns;
+        final float cellHeight = height / rows;
+
+        Shade[] above = new Shade[columns + 1], below = new Shade[columns + 1];
+        for (int row = 0; row <= rows; row++) {
+            for (int column = 0; column <= columns; column++) {
+                below[column] = sample.at(column * cellWidth, row * cellHeight);
+            }
+
+            for (int column = 0; column < columns && row > 0; column++) {
+                final Shade a = above[column];
+                final Shade b = above[column + 1];
+                final Shade c = below[column + 1];
+                final Shade d = below[column];
+                if (Math.max(Math.max(a.alpha, b.alpha), Math.max(c.alpha, d.alpha)) < 0.002f) {
+                    continue;
+                }
+
+                final float x0 = left + column * cellWidth, x1 = x0 + cellWidth, y1 = top + row * cellHeight, y0 = y1 - cellHeight;
+                vertex(x0, y0, a.color, a.alpha);
+                vertex(x1, y0, b.color, b.alpha);
+                vertex(x1, y1, c.color, c.alpha);
+                vertex(x0, y0, a.color, a.alpha);
+                vertex(x1, y1, c.color, c.alpha);
+                vertex(x0, y1, d.color, d.alpha);
+            }
+
+            final Shade[] swap = above;
+            above = below;
+            below = swap;
+        }
+
+    }
+
+    /**
      * Generic line with transparent sides
      */
     public void line(float x0, float y0, float x1, float y1, float width0, float width1, int color, float alpha0, float alpha1) {
@@ -566,6 +610,20 @@ public final class EffectCanvas {
             float y
     ) {
         ;;
+    }
+
+    public record Shade(
+            int color,
+            float alpha
+    ) {
+
+        public static final Shade NONE = new Shade(0, 0);
+
+    }
+
+    @FunctionalInterface
+    public interface SurfaceSample {
+        Shade at(float x, float y);
     }
 
     @FunctionalInterface
