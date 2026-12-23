@@ -24,6 +24,8 @@ public abstract class AmbientEffect implements EffectLayer {
             return;
         }
 
+        final EffectSubject subject = EffectSubject.current();
+
         // Finishing buffered gui layers before switching their blend mode
         context.flush();
 
@@ -52,7 +54,7 @@ public abstract class AmbientEffect implements EffectLayer {
             final double time = EffectRuntime.seconds(context);
             final boolean gpuField = field() != null && clip != null && EffectFieldRenderer.available();
             if (gpuField) {
-                EffectFieldRenderer.draw(field(), context, clip, time, interiorVisibility());
+                EffectFieldRenderer.draw(field(), context, clip, subject, time, interiorVisibility());
                 RenderSystem.setShader(GameRenderer::getPositionColorShader);
             }
 
@@ -61,7 +63,7 @@ public abstract class AmbientEffect implements EffectLayer {
 
                 buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
                 try {
-                    drawMaterial(new EffectCanvas(buffer, context.getPose().last().pose(), left, top, width, height, time, 1, clipped));
+                    drawMaterial(new EffectCanvas(buffer, context.getPose().last().pose(), left, top, width, height, time, 1, clipped, subject));
                 }
                 finally {
                     if (clip != null) {
@@ -79,7 +81,7 @@ public abstract class AmbientEffect implements EffectLayer {
             buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
             try {
-                final EffectCanvas canvas = new EffectCanvas(buffer, context.getPose().last().pose(), left, top, width, height, time, interiorVisibility(), clipped);
+                final EffectCanvas canvas = new EffectCanvas(buffer, context.getPose().last().pose(), left, top, width, height, time, interiorVisibility(), clipped, subject);
                 if (gpuField) {
                     drawAfterField(canvas);
                 }
