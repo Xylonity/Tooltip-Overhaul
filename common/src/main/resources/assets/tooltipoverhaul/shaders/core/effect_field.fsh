@@ -62,6 +62,17 @@ float bell(float value) {
     return exp(-value * value);
 }
 
+vec4 smoke(vec2 p) {
+    float t = FieldTime * 0.32;
+    vec2 flow = swirl(p * vec2(0.034, 0.0391) / FieldFlow.x + vec2(0.0, t * 1.4) + PatternPhase.xy, t, FieldFlow.y);
+
+    float body = 0.5 + 0.25 * sin(flow.x * 1.1 + flow.y * 0.4) + 0.25 * sin(flow.y * 1.3 - flow.x * 0.5 + 1.1);
+    float density = smoothValue((body - 0.2) / 0.8) * (0.3 + 0.7 * smoothValue(p.y / CanvasSize.y));
+
+    vec3 color = mixColor(mixColor(Palette1, Palette0, density * 1.7), Palette2, (density - 0.55) * 1.3);
+    return vec4(color, density * 0.52);
+}
+
 void main() {
     fragColor = vertexColor * ColorModulator;
 }
