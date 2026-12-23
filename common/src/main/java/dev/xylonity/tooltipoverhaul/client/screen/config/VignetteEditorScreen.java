@@ -17,7 +17,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
 
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
 import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.formatHex;
+import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.withAlpha;
 
 /**
  * Ordered vignette composition screen
@@ -57,6 +59,11 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
     }
 
     @Override
+    protected int toolbarHeight() {
+        return 22;
+    }
+
+    @Override
     protected void addToolbarWidgets() {
         final int buttonWidth = (listWidth() - 8) / 3;
         final int buttonY = listBottom() + 4;
@@ -67,7 +74,7 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
             saveEntries();
             buildControls();
             refreshNavigation();
-        }, accent));
+        }));
         addRenderableWidget(new ConfigIconButton(listLeft() + buttonWidth + 4, buttonY, buttonWidth, ConfigIconButton.Icon.COPY, text("vignette_copy"), button -> {
             if (selected < 0) {
                 return;
@@ -79,7 +86,7 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
             saveEntries();
             buildControls();
             refreshNavigation();
-        }, accent));
+        }));
         addRenderableWidget(new ConfigIconButton(listLeft() + (buttonWidth + 4) * 2, buttonY, buttonWidth, ConfigIconButton.Icon.TRASH, text("vignette_delete"), button -> {
             if (selected < 0) {
                 return;
@@ -90,8 +97,8 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
             saveEntries();
             buildControls();
             refreshNavigation();
-        }, accent));
-        addRenderableWidget(new FlatButton(previewLeft() + 6, formTop() + 4, previewWidth() - 12, 18, text(combined ? "vignette_combined" : "vignette_solo"), button -> {
+        }));
+        addRenderableWidget(new FlatButton(previewLeft(), formTop(), previewWidth(), 18, text(combined ? "vignette_combined" : "vignette_solo"), button -> {
             commitControls();
             combined = !combined;
             button.setMessage(text(combined ? "vignette_combined" : "vignette_solo"));
@@ -100,7 +107,7 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
     }
 
     private ConfigOptionButton<String> choiceButton(int x, int width, List<String> options, String current, Consumer<String> change) {
-        return new ConfigOptionButton<>(x, 0, width, 18, options, current, accent, value -> value, value -> text("option." + value).getString(), change, this::commitControls, modals, this.width, height);
+        return new ConfigOptionButton<>(x, 0, width, 18, options, current, accent, value -> value, value -> text("option." + value).getString(), change, this::commitControls, modals);
     }
 
     @Override
@@ -133,11 +140,9 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
                 VignetteEntry old = entries.get(selected);
                 replace(new VignetteEntry(old.type(), old.position(), ConfigColorParser.parseColor(value), old.radius(), old.extraPositionX(), old.extraPositionY()));
             });
-            addColorControl(colorBox, text("vignette_color"), "vignettes[" + selected + "].color",
-                    () -> entries.get(selected).color(), (x0, y0) -> {
+            addColorControl(colorBox, text("vignette_color"), "vignettes[" + selected + "].color", () -> entries.get(selected).color(), anchor -> {
                 commitControls();
-                modals.open(new ColorLevelPicker(x0, y0, ConfigScreenStyle.HEADER_HEIGHT - 2,
-                        this.width, height, accent, entries.get(selected).color(), true, true, color -> {
+                modals.open(new ColorLevelPicker(anchor, accent, entries.get(selected).color(), true, true, color -> {
                     VignetteEntry old = entries.get(selected);
                     replace(new VignetteEntry(old.type(), old.position(), color, old.radius(), old.extraPositionX(), old.extraPositionY()));
                     colorBox.setValue(formatHex(color, true));
@@ -239,8 +244,8 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
 
     @Override
     protected void renderEntryLeading(GuiGraphics graphics, int index, int x, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
-        final int color = entries.get(index).color();
-        graphics.fill(x + 1, y + (rowHeight - 10) / 2, x + 11, y + (rowHeight - 10) / 2 + 10, (alpha << 24) | (color & 0x00FFFFFF));
+        final int top = y + (rowHeight - 10) / 2;
+        frame(graphics, x, top, x + 10, top + 10, withAlpha(entries.get(index).color(), alpha), withAlpha(FIELD_BORDER_HOVER, alpha), 1);
     }
 
     @Override

@@ -1,8 +1,8 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
-import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -19,8 +19,9 @@ import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.drawNotchedBorder;
-import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.dimAccent;
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigMotion.*;
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
+import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.mixRgb;
 import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.withAlpha;
 
 /**
@@ -28,9 +29,12 @@ import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.withAlpha;
  */
 class ConfigNavigationList<T> extends AbstractWidget {
 
-    private static final int TOP_PAD = 18;
-    private static final long INDICATOR_MOVE_DURATION = 360L;
-    private static final long INDICATOR_EXPAND_DURATION = 280L;
+    // Left column of text
+    static final int TEXT_INSET = 9;
+
+    private static final int INSET = 3;
+    private static final int ROW_GAP = 1;
+    private static final int BAR_SPACE = 6;
 
     private List<T> items;
     private final Adapter<T> adapter;
@@ -38,17 +42,18 @@ class ConfigNavigationList<T> extends AbstractWidget {
     private final Consumer<Integer> onSelect;
     private final @Nullable BiConsumer<Integer, Integer> onReorder;
     private final Map<T, Float> hoverAnimations = new IdentityHashMap<>();
+    private final Map<T, Float> selectAnimations = new IdentityHashMap<>();
 
     private int selected = -1;
     private boolean dimmed;
+    private float dimAnimation;
+    private float scrollbarAnimation;
     private double scroll;
 
     private long revealStart = -1L;
-    private float indicatorY = Float.NaN;
-    private float indicatorStartY = Float.NaN;
-    private float indicatorTargetY = Float.NaN;
-    private long indicatorMoveStart;
-    private long indicatorExpandStart;
+
+    private final Spring indicatorTop = new Spring();
+    private final Spring indicatorBottom = new Spring();
 
     private int pressedIndex = -1;
     private double pressX;
@@ -84,6 +89,7 @@ class ConfigNavigationList<T> extends AbstractWidget {
     void setItems(List<T> items) {
         this.items = items;
         hoverAnimations.clear();
+        selectAnimations.clear();
         reveal();
         selected = Mth.clamp(selected, -1, items.size() - 1);
         clampScroll();
@@ -140,7 +146,7 @@ class ConfigNavigationList<T> extends AbstractWidget {
             return;
         }
 
-        if (dragY < getY() + TOP_PAD + 16) {
+        if (dragY < getY() + topPad() + 16) {
             scroll = Math.max(0, scroll - 6);
         }
 
@@ -160,12 +166,20 @@ class ConfigNavigationList<T> extends AbstractWidget {
         draggingScrollbar = false;
     }
 
+    private int topPad() {
+        return getMessage().getString().isEmpty() ? INSET : 19;
+    }
+
     private int rowHeight(int index) {
-        return adapter.rowHeight(items.get(index), index, Math.max(1, width - 12));
+        return adapter.rowHeight(items.get(index), index, Math.max(1, width - INSET * 2 - BAR_SPACE));
+    }
+
+    private int rowsWidth() {
+        return width - INSET * 2 - (scrollbarGeometry() != null ? BAR_SPACE : 0);
     }
 
     private int offsetOf(int index) {
-        int offset = TOP_PAD;
+        int offset = topPad();
         for (int i = 0; i < Math.min(index, items.size()); i++) {
             offset += rowHeight(i);
         }
@@ -174,7 +188,7 @@ class ConfigNavigationList<T> extends AbstractWidget {
     }
 
     private int contentHeight() {
-        return offsetOf(items.size()) + 4;
+        return offsetOf(items.size()) + INSET - ROW_GAP;
     }
 
     private double maxScroll() {
@@ -191,7 +205,7 @@ class ConfigNavigationList<T> extends AbstractWidget {
 
     private int indexAt(double screenY) {
         final double contentY = screenY - getY() + scroll;
-        int rowY = TOP_PAD;
+        int rowY = topPad();
         for (int i = 0; i < items.size(); i++) {
             int rowHeight = rowHeight(i);
             if (contentY >= rowY && contentY < rowY + rowHeight) {
@@ -205,11 +219,11 @@ class ConfigNavigationList<T> extends AbstractWidget {
     }
 
     private int dropIndex(double x, double y) {
-        if (pressedIndex < 0 || x < getX() || x >= getX() + width - 8 || y < getY() + TOP_PAD - 2 || y >= getY() + height - 2) {
+        if (pressedIndex < 0 || x < getX() || x >= getX() + width - 8 || y < getY() + topPad() - 2 || y >= getY() + height - 2) {
             return -1;
         }
 
-        return ConfigReorderLayout.destinationIndex(rowHeights(), pressedIndex, y - getY() + scroll, TOP_PAD);
+        return ConfigReorderLayout.destinationIndex(rowHeights(), pressedIndex, y - getY() + scroll, topPad());
     }
 
     private int visualY(int itemIndex, int gapIndex) {
@@ -217,7 +231,7 @@ class ConfigNavigationList<T> extends AbstractWidget {
             return getY() + offsetOf(itemIndex) - (int) scroll;
         }
 
-        return getY() + ConfigReorderLayout.itemOffset(rowHeights(), itemIndex, pressedIndex, gapIndex, TOP_PAD) - (int) scroll;
+        return getY() + ConfigReorderLayout.itemOffset(rowHeights(), itemIndex, pressedIndex, gapIndex, topPad()) - (int) scroll;
     }
 
     private List<Integer> rowHeights() {
@@ -246,21 +260,18 @@ class ConfigNavigationList<T> extends AbstractWidget {
         final int x1 = x0 + width;
         final int y1 = y0 + height;
 
-        graphics.fill(x0, y0, x1, y1, 0xFF101010);
+        renderPanel(graphics, x0, y0, x1, y1);
 
-        for (int i = 0; i < 4; i++) {
-            graphics.fill(x0, y0 + i, x1, y0 + i + 1, (Math.max(0, 30 - i * 8)) << 24);
-        }
-
-        drawNotchedBorder(graphics, x0, y0, x1, y1, 0xFF1C1C20);
-
-        final float dim = dimmed ? 0.35f : 1f;
-        graphics.drawString(Minecraft.getInstance().font, getMessage(), x0 + 8, y0 + 6, withAlpha(0x585858, (int) (0xFF * dim)), false);
+        dimAnimation = approach(dimAnimation, dimmed ? 1f : 0f, 10f);
+        final float dim = 1f - 0.6f * dimAnimation;
+        final Font font = Minecraft.getInstance().font;
+        graphics.drawString(font, ellipsize(font, getMessage().getString(), width - TEXT_INSET * 2), x0 + TEXT_INSET, y0 + 7, withAlpha(TEXT_MUTED, (int) (0xFF * dim)), false);
 
         final int gapIndex = draggingEntry ? dropIndex(mouseX, mouseY) : -1;
         final int draggedHeight = pressedIndex >= 0 && pressedIndex < items.size() ? rowHeight(pressedIndex) : 0;
 
-        graphics.enableScissor(x0, y0 + TOP_PAD, x1, y1 - 2);
+        final int rowsTop = topPad() == INSET ? y0 + 1 : y0 + topPad();
+        graphics.enableScissor(x0 + 1, rowsTop, x1 - 1, y1 - 1);
         renderIndicator(graphics, gapIndex, dim, now);
 
         int position = 0;
@@ -270,7 +281,7 @@ class ConfigNavigationList<T> extends AbstractWidget {
             }
 
             if (draggingEntry && position == gapIndex) {
-                final int gapY = getY() + ConfigReorderLayout.gapOffset(rowHeights(), pressedIndex, gapIndex, TOP_PAD) - (int) scroll;
+                final int gapY = getY() + ConfigReorderLayout.gapOffset(rowHeights(), pressedIndex, gapIndex, topPad()) - (int) scroll;
                 renderDropGap(graphics, gapY, draggedHeight);
             }
 
@@ -280,25 +291,36 @@ class ConfigNavigationList<T> extends AbstractWidget {
         }
 
         if (draggingEntry && gapIndex == items.size() - 1) {
-            final int gapY = getY() + ConfigReorderLayout.gapOffset(rowHeights(), pressedIndex, gapIndex, TOP_PAD) - (int) scroll;
+            final int gapY = getY() + ConfigReorderLayout.gapOffset(rowHeights(), pressedIndex, gapIndex, topPad()) - (int) scroll;
             renderDropGap(graphics, gapY, draggedHeight);
         }
 
         if (items.isEmpty()) {
             final String empty = I18n.get("tooltipoverhaul.config.empty");
-            graphics.drawString(Minecraft.getInstance().font, empty, x0 + (width - Minecraft.getInstance().font.width(empty)) / 2, (y0 + y1) / 2 - 4, 0xFF555555, false);
+            graphics.drawString(font, empty, x0 + (width - font.width(empty)) / 2, (y0 + y1) / 2 - 4, opaque(TEXT_MUTED), false);
         }
+
+        graphics.pose().pushPose();
+
+        graphics.pose().translate(0, 0, 250);
+        ConfigScroll.renderEdges(graphics, x0 + 1, rowsTop, x1 - 1, y1 - 1, scroll, maxScroll());
 
         graphics.disableScissor();
 
-        ConfigScroll.render(graphics, x1, scrollbarGeometry(), accent, mouseX, mouseY, draggingScrollbar);
+        final ConfigScroll.Geometry bar = scrollbarGeometry();
+        final boolean engaged = draggingScrollbar || ConfigScroll.isHovered(x1, bar, mouseX, mouseY);
+        scrollbarAnimation = approach(scrollbarAnimation, engaged ? 1f : 0f, engaged ? 16f : 3f);
+        ConfigScroll.render(graphics, x1, bar, scrollbarAnimation);
+
+        graphics.pose().popPose();
 
         if (draggingEntry && pressedIndex >= 0 && pressedIndex < items.size()) {
             final int floatingX = Mth.clamp(mouseX + 10, 2, Math.max(2, Minecraft.getInstance().getWindow().getGuiScaledWidth() - width - 2));
             int floatingY = Mth.clamp(mouseY - draggedHeight / 2, 2, Minecraft.getInstance().getWindow().getGuiScaledHeight() - draggedHeight - 2);
+
             graphics.pose().pushPose();
 
-            graphics.pose().translate(0, 0, 500);
+            graphics.pose().translate(0, 0, 600);
             renderRow(graphics, pressedIndex, floatingY, floatingX, floatingY, 1f, true, floatingX);
 
             graphics.pose().popPose();
@@ -312,41 +334,29 @@ class ConfigNavigationList<T> extends AbstractWidget {
             return;
         }
 
-        final int selectedY = visualY(selected, gapIndex) - getY() + (int) scroll;
-        if (Float.isNaN(indicatorY)) {
-            indicatorY = indicatorStartY = indicatorTargetY = selectedY;
-            indicatorMoveStart = indicatorExpandStart = now;
-        }
-        else if (Math.abs(selectedY - indicatorTargetY) > 0.01f) {
-            indicatorStartY = indicatorY;
-            indicatorTargetY = selectedY;
-            indicatorMoveStart = now;
-            indicatorExpandStart = now + INDICATOR_MOVE_DURATION;
-        }
+        final float targetTop = visualY(selected, gapIndex) - getY() + (int) scroll;
+        final boolean goingDown = targetTop > indicatorTop.value + 0.01f;
+        indicatorTop.update(targetTop, goingDown ? 150f : 420f, goingDown ? 1f : 0.8f);
+        indicatorBottom.update(targetTop + rowHeight(selected) - ROW_GAP, goingDown ? 420f : 150f, goingDown ? 0.8f : 1f);
 
-        final float move = Mth.clamp((now - indicatorMoveStart) / (float) INDICATOR_MOVE_DURATION, 0f, 1f);
-        indicatorY = AnimationUtils.lerp(indicatorStartY, indicatorTargetY, AnimationUtils.easeInOutCubic(move));
-        final float expand = AnimationUtils.easeOutCubic(Mth.clamp((now - indicatorExpandStart) / (float) INDICATOR_EXPAND_DURATION, 0f, 1f));
-        final int indicatorWidth = 2 + Math.round((width - 8) * expand);
-        final int y = getY() + Math.round(indicatorY) - (int) scroll;
-        float entrance = entranceProgress(selected, now);
-        graphics.fill(getX() + 3, y, Math.min(getX() + width - 3, getX() + 3 + indicatorWidth), y + rowHeight(selected) - 2, withAlpha(0x242428, (int) (0xFF * dim * entrance)));
+        final float exactTop = getY() + indicatorTop.value - (int) scroll;
+        final int top = Mth.floor(exactTop);
+        final int size = Math.max(2, Math.round(indicatorBottom.value - indicatorTop.value));
+
+        graphics.pose().pushPose();
+        graphics.pose().translate(0f, exactTop - top, 0f);
+        rounded(graphics, getX() + INSET, top, getX() + INSET + rowsWidth(), top + size, withAlpha(mixRgb(SURFACE, accent, 0.2f), (int) (0xFF * dim * entranceProgress(selected, now))), 1);
+        graphics.pose().popPose();
     }
 
     private void resetIndicator() {
-        indicatorY = indicatorStartY = indicatorTargetY = Float.NaN;
-        indicatorMoveStart = indicatorExpandStart = 0;
+        indicatorTop.reset();
+        indicatorBottom.reset();
     }
 
     private void renderDropGap(GuiGraphics graphics, int y, int gapHeight) {
-        final int top = y + 2;
-        final int bottom = y + gapHeight - 4;
-        if (bottom <= top) {
-            return;
-        }
-
-        graphics.fill(getX() + 6, top, getX() + width - 8, bottom, withAlpha(dimAccent(accent), 0x18));
-        drawNotchedBorder(graphics, getX() + 6, top, getX() + width - 8, bottom, withAlpha(dimAccent(accent), 0x80));
+        final int left = getX() + INSET;
+        frame(graphics, left, y, left + rowsWidth(), y + gapHeight - ROW_GAP, withAlpha(accent, 0x14), withAlpha(accent, 0x70), 1);
     }
 
     private void renderRow(GuiGraphics graphics, int index, int rowY, int mouseX, int mouseY, float dim, boolean floating) {
@@ -355,80 +365,73 @@ class ConfigNavigationList<T> extends AbstractWidget {
 
     private void renderRow(GuiGraphics graphics, int index, int rowY, int mouseX, int mouseY, float dim, boolean floating, int originX) {
         final T item = items.get(index);
-        final int rowHeight = rowHeight(index);
-        if (!floating && (rowY + rowHeight < getY() + TOP_PAD || rowY > getY() + height)) {
+        final int size = rowHeight(index) - ROW_GAP;
+        if (!floating && (rowY + size < getY() + topPad() || rowY > getY() + height)) {
             return;
         }
 
-        final long now = Util.getMillis();
-        final float entrance = floating ? 1f : entranceProgress(index, now);
-        final int slide = floating ? 0 : (int) ((1f - entrance) * -12f);
-        final int left = originX + 3 + slide;
-        final int right = originX + width - 3 + slide;
+        final float entrance = floating ? 1f : entranceProgress(index, Util.getMillis());
+        final int left = originX + INSET;
+        final int right = left + rowsWidth();
         final boolean isSelected = index == selected;
-        boolean hovered = !dimmed && mouseX >= left && mouseX < right && mouseY >= rowY && mouseY < rowY + rowHeight - 2;
-        final float hover = hoverAnimations.getOrDefault(item, 0f);
-        final float nextHover = hover + ((hovered ? 1f : 0f) - hover) * 0.15f;
-        hoverAnimations.put(item, nextHover);
-        final float hoverEase = AnimationUtils.smoothstep(0f, 1f, nextHover);
+        final boolean hovered = !dimmed && mouseX >= left && mouseX < right && mouseY >= rowY && mouseY < rowY + size;
+        final float hover = approach(hoverAnimations.getOrDefault(item, 0f), hovered && !isSelected ? 1f : 0f, hovered ? 18f : 8f);
+        hoverAnimations.put(item, hover);
+        final float select = approach(selectAnimations.getOrDefault(item, isSelected ? 1f : 0f), isSelected ? 1f : 0f, 12f);
+        selectAnimations.put(item, select);
+        final float lit = smooth(hover);
         final int alpha = (int) (0xFF * entrance * dim);
 
         if (floating) {
-            ConfigScreenStyle.drawCard(graphics, left, rowY, right, rowY + rowHeight - 2, 0xF022222A, dropIndex(dragX, dragY) >= 0 ? accent : 0xFF777783);
+            frame(graphics, left, rowY, right, rowY + size, withAlpha(ROW_HOVER, 0xF4), opaque(dropIndex(dragX, dragY) >= 0 ? accent : FIELD_BORDER_HOVER), 1);
         }
-        else if (!isSelected) {
-            final int bgAlpha = (int) ((0x12 + 0x18 * hoverEase) * entrance * dim);
-            graphics.fill(left, rowY, right, rowY + rowHeight - 2, (bgAlpha << 24) | 0x1A1A1A);
+        else {
+            rounded(graphics, left, rowY, right, rowY + size, withAlpha(0xFFFFFF, (int) (0x09 * lit * entrance * dim)), 1);
         }
 
-        if (alpha < 0x10) {
+        if (alpha < 0x08) {
             return;
         }
 
+        final int top = rowY + Math.round((1f - entrance) * 4f);
         final int leading = adapter.leadingWidth(item, index);
         final int trailing = adapter.trailingWidth(item, index);
 
-        adapter.renderLeading(graphics, item, index, left + 5, rowY, rowHeight, alpha, isSelected, hovered);
-        adapter.renderTrailing(graphics, item, index, right - 5, rowY, rowHeight, alpha, isSelected, hovered);
+        adapter.renderLeading(graphics, item, index, left + 6, top, size, alpha, isSelected, hovered);
+        adapter.renderTrailing(graphics, item, index, right - 5, top, size, alpha, isSelected, hovered);
 
-        final Minecraft minecraft = Minecraft.getInstance();
-        final int labelX = left + 7 + leading;
-        final int labelRight = right - 7 - trailing;
-        final Component description = adapter.description(item, index);
-        final int labelColor = isSelected ? 0xE8E8E8 : hovered ? 0xC8C8C8 : 0x808080;
-        if (!description.getString().isEmpty()) {
-            graphics.drawString(minecraft.font, minecraft.font.plainSubstrByWidth(adapter.label(item, index).getString(), Math.max(4, labelRight - labelX)), labelX, rowY + 5, withAlpha(labelColor, alpha), false);
-            graphics.drawString(minecraft.font, minecraft.font.plainSubstrByWidth(description.getString(), Math.max(4, labelRight - labelX)), labelX, rowY + 16, withAlpha(0x777780, alpha), false);
+        final Font font = Minecraft.getInstance().font;
+        final int labelX = left + 6 + leading;
+        final int labelRight = right - (trailing > 0 ? 9 + trailing : 6);
+        final int labelWidth = Math.max(4, labelRight - labelX);
+        final int labelColor = withAlpha(mixRgb(mixRgb(TEXT_DIM, TEXT_SOFT, lit), TEXT, select), alpha);
+        final Component label = adapter.label(item, index);
+        final String description = adapter.description(item, index).getString();
+        if (!description.isEmpty()) {
+            final int labelY = top + (size - font.lineHeight * 2 - 2) / 2 + 1;
+            graphics.drawString(font, ellipsize(font, label.getString(), labelWidth), labelX, labelY, labelColor, false);
+            graphics.drawString(font, ellipsize(font, description, labelWidth), labelX, labelY + font.lineHeight + 2, withAlpha(mixRgb(0x66666D, TEXT_DIM, select), alpha), false);
+        }
+        else if (adapter.wrapLabel(item, index)) {
+            final List<FormattedCharSequence> lines = font.split(label, labelWidth);
+            int labelY = top + (size - lines.size() * (font.lineHeight + 1) + 1) / 2 + 1;
+            for (final FormattedCharSequence line : lines) {
+                graphics.drawString(font, line, labelX, labelY, labelColor, false);
+                labelY += font.lineHeight + 1;
+            }
+
+        }
+        else if (font.width(label) <= labelWidth) {
+            graphics.drawString(font, label, labelX, top + (size - font.lineHeight) / 2 + 1, labelColor, false);
         }
         else {
-            final Component label = adapter.label(item, index);
-            if (adapter.wrapLabel(item, index)) {
-                final List<FormattedCharSequence> lines = new ArrayList<>(minecraft.font.split(label, Math.max(4, labelRight - labelX)));
-                final int blockHeight = Math.max(minecraft.font.lineHeight, lines.size() * minecraft.font.lineHeight + Math.max(0, lines.size() - 1));
-                int labelY = rowY + (rowHeight - 2 - blockHeight) / 2;
-                for (final FormattedCharSequence line : lines) {
-                    graphics.drawString(minecraft.font, line, labelX, labelY, withAlpha(labelColor, alpha), false);
-                    labelY += minecraft.font.lineHeight + 1;
-                }
-
-            }
-            else {
-                final int labelY = rowY + (rowHeight - 2 - minecraft.font.lineHeight) / 2 + 1;
-                if (minecraft.font.width(label) <= labelRight - labelX) {
-                    graphics.drawString(minecraft.font, label, labelX, labelY, withAlpha(labelColor, alpha), false);
-                }
-                else {
-                    renderScrollingString(graphics, minecraft.font, label, labelX, rowY, labelRight, rowY + rowHeight - 2, withAlpha(labelColor, alpha));
-                }
-
-            }
-
+            renderScrollingString(graphics, font, label, labelX, top, labelRight, top + size, labelColor);
         }
 
     }
 
     private float entranceProgress(int index, long now) {
-        return AnimationUtils.easeOutCubic(Mth.clamp((now - revealStart - index * 40L) / 180f, 0f, 1f));
+        return ease((now - revealStart - 40L - Math.min(index, 14) * 30L) / 320f);
     }
 
     @Override
@@ -438,7 +441,7 @@ class ConfigNavigationList<T> extends AbstractWidget {
         }
 
         final ConfigScroll.Geometry bar = scrollbarGeometry();
-        if (button == 0 && bar != null && mouseX >= getX() + width - 8) {
+        if (button == 0 && bar != null && mouseX >= getX() + width - SCROLLBAR_ZONE) {
             if (mouseY >= bar.thumbTop() && mouseY < bar.thumbTop() + bar.thumbHeight()) {
                 draggingScrollbar = true;
                 scrollbarDragOffset = mouseY - bar.thumbTop();
@@ -530,6 +533,9 @@ class ConfigNavigationList<T> extends AbstractWidget {
         ;;
     }
 
+    /**
+     * What each row shows
+     */
     interface Adapter<T> {
 
         Component label(T item, int index);
@@ -539,7 +545,7 @@ class ConfigNavigationList<T> extends AbstractWidget {
         }
 
         default int rowHeight(T item, int index, int contentWidth) {
-            return description(item, index).getString().isEmpty() ? 22 : 28;
+            return description(item, index).getString().isEmpty() ? 20 : 30;
         }
 
         default int leadingWidth(T item, int index) {

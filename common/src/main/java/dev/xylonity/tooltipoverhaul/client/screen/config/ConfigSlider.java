@@ -2,28 +2,41 @@ package dev.xylonity.tooltipoverhaul.client.screen.config;
 
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.Locale;
 
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.drawCard;
-import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.*;
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigMotion.approach;
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
+import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.mixRgb;
 
 final class ConfigSlider extends AbstractWidget {
 
+    private static final int TRACK_LENGTH = 104;
+    private static final int TRACK_GAP = 7;
+    private static final int KNOB_WIDTH = 8;
+    private static final int KNOB_HEIGHT = 12;
+
+    private static final int[] VALUE_WIDTHS = { 31, 37, 49, 64 };
+
     private final double min;
     private final double max;
+    private final int valueWidth;
     private double value;
     private final boolean integerMode;
     private final int accent;
     private boolean dragging;
     private float activeAnimation;
+    private float valueAnimation;
+    private float grabAnimation;
+    private float shownFraction = Float.NaN;
     private boolean editing;
     private String editBuffer = "";
 
@@ -34,11 +47,44 @@ final class ConfigSlider extends AbstractWidget {
         this.value = Math.max(min, Math.min(max, value));
         this.integerMode = integerMode;
         this.accent = accent;
-        setTooltip(Tooltip.create(Component.translatable("tooltipoverhaul.config.slider_hint")));
+        this.valueWidth = valueWidth(min, max, integerMode);
+    }
+
+    static int preferredWidth(double min, double max, boolean integerMode) {
+        return TRACK_LENGTH + TRACK_GAP + valueWidth(min, max, integerMode);
+    }
+
+    private static int valueWidth(double min, double max, boolean integerMode) {
+        final Font font = Minecraft.getInstance().font;
+        final int widest = Math.max(font.width(formatWidest(min, integerMode)), font.width(formatWidest(max, integerMode)));
+        for (final int size : VALUE_WIDTHS) {
+            if (widest + 10 <= size) {
+                return size;
+            }
+
+        }
+
+        return VALUE_WIDTHS[VALUE_WIDTHS.length - 1];
+    }
+
+    private static String formatWidest(double value, boolean integerMode) {
+        return integerMode ? String.valueOf(Math.round(value)) : String.format(Locale.ROOT, "%.3f", value);
+    }
+
+    private int trackLeft() {
+        return getX() + KNOB_WIDTH / 2;
+    }
+
+    private int trackRight() {
+        return Math.max(trackLeft() + 1, valueLeft() - TRACK_GAP - KNOB_WIDTH / 2);
+    }
+
+    private int valueLeft() {
+        return getX() + width - valueWidth;
     }
 
     /**
-     * Right click types a value directly
+     * Right click types a value too, the same as clicking its box
      */
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
@@ -54,6 +100,10 @@ final class ConfigSlider extends AbstractWidget {
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
+    boolean isEditing() {
+        return editing;
+    }
+
     double getValueRaw() {
         return integerMode ? Math.round(value) : value;
     }
@@ -67,7 +117,7 @@ final class ConfigSlider extends AbstractWidget {
     }
 
     private void updateFromMouse(double mouseX) {
-        final double progress = Math.max(0, Math.min(1, (mouseX - getX()) / getWidth()));
+        final double progress = Math.max(0, Math.min(1, (mouseX - trackLeft()) / (trackRight() - trackLeft())));
         value = min + progress * (max - min);
         if (integerMode) {
             value = Math.round(value);
@@ -80,7 +130,7 @@ final class ConfigSlider extends AbstractWidget {
         if (editing) {
             commitEdit();
         }
-        else if (Screen.hasControlDown() && Screen.hasShiftDown()) {
+        else if (mouseX >= valueLeft() || Screen.hasControlDown() && Screen.hasShiftDown()) {
             editing = true;
             editBuffer = formatCurrent();
         }
@@ -179,49 +229,81 @@ final class ConfigSlider extends AbstractWidget {
         return String.format(Locale.ROOT, "%.6f", raw).replaceAll("0+$", "").replaceAll("\\.$", "");
     }
 
+    private String formatShown() {
+        if (integerMode) {
+            return String.valueOf((long) getValueRaw());
+        }
+
+        return String.format(Locale.ROOT, "%.3f", getValueRaw()).replaceAll("0+$", "").replaceAll("\\.$", "");
+    }
+
     @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        final int x0 = getX();
+        final boolean onTrack = isHovered() && mouseX < valueLeft() - TRACK_GAP / 2;
+        final boolean onValue = isHovered() && mouseX >= valueLeft();
+        activeAnimation = approach(activeAnimation, onTrack || dragging ? 1f : 0f, onTrack || dragging ? 16f : 8f);
+        valueAnimation = approach(valueAnimation, onValue || editing ? 1f : 0f, 16f);
+        grabAnimation = approach(grabAnimation, dragging ? 1f : onTrack ? 0.5f : 0f, 18f);
+
+        final float target = (float) fraction();
+        shownFraction = Float.isNaN(shownFraction) ? target : approach(shownFraction, target, dragging ? 45f : 14f);
+
+        renderValueBox(graphics);
+        renderTrack(graphics);
+    }
+
+    private void renderValueBox(GuiGraphics graphics) {
+        final Font font = Minecraft.getInstance().font;
+        final int x0 = valueLeft();
         final int y0 = getY();
-        final int width = getWidth();
-        final int height = getHeight();
-        final int[] channels = rgb(accent);
-        final boolean hovered = mouseX >= x0 && mouseX < x0 + width && mouseY >= y0 && mouseY < y0 + height;
-        activeAnimation = hovered || dragging ? Math.min(1f, activeAnimation + 0.15f) : Math.max(0f, activeAnimation - 0.1f);
-        final Minecraft client = Minecraft.getInstance();
+        final int x1 = getX() + width;
+        final int y1 = y0 + height;
+        final int border = editing ? accent : mixRgb(INPUT_BORDER, FIELD_BORDER_HOVER, valueAnimation);
+        frame(graphics, x0, y0, x1, y1, opaque(mixRgb(INPUT, INPUT_HOVER, valueAnimation)), opaque(border), 1);
 
-        if (editing) {
-            drawCard(graphics, x0, y0, x0 + width, y0 + height, 0xFF161618, accent);
-            String text = editBuffer + ((Util.getMillis() / 400L) % 2 == 0 ? "_" : "");
-            graphics.drawString(client.font, text, x0 + (width - client.font.width(text)) / 2, y0 + (height - client.font.lineHeight) / 2 + 1, 0xFFE8E8E8, false);
-            return;
+        final String text = editing ? editBuffer + "_" : formatShown();
+        final String drawn = editing && (Util.getMillis() / 400L) % 2 != 0 ? editBuffer : text;
+        final int textColor = editing ? 0xFFFFFF : mixRgb(0xC8C8CE, 0xFFFFFF, Math.max(activeAnimation, valueAnimation));
+        ConfigMotion.enableScissor(graphics, x0 + 1, y0 + 1, x1 - 1, y1 - 1);
+        graphics.drawString(font, drawn, x0 + (valueWidth - font.width(text) + 1) / 2, y0 + (height - font.lineHeight) / 2 + 1, opaque(textColor), false);
+        graphics.disableScissor();
+    }
+
+    private void renderTrack(GuiGraphics graphics) {
+        final int x0 = getX();
+        final int left = trackLeft();
+        final int right = trackRight();
+        final int middle = getY() + height / 2;
+        final int groove = mixRgb(INPUT_BORDER, FIELD_BORDER_HOVER, activeAnimation);
+        frame(graphics, x0, middle - 2, right + KNOB_WIDTH / 2, middle + 2, opaque(INPUT), opaque(groove), 1);
+
+        final float knobCenter = left + shownFraction * (right - left);
+        final int fillRight = Math.round(knobCenter);
+        final int fillColor = mixRgb(ROW, accent, 0.72f + 0.28f * activeAnimation);
+        rounded(graphics, x0, middle - 2, fillRight, middle + 2, opaque(fillColor), 1);
+
+        final long steps = integerMode ? Math.round(max - min) : 0L;
+        if (steps >= 2 && steps <= 12) {
+            for (int i = 1; i < steps; i++) {
+                final int tickX = Math.round(left + (float) i / steps * (right - left));
+                graphics.fill(tickX, middle - 1, tickX + 1, middle + 1, opaque(tickX < fillRight ? mixRgb(fillColor, BACKGROUND, 0.35f) : groove));
+            }
+
         }
 
-        final int border = mixRgb(0x3A3A3E, dimAccent(accent), activeAnimation);
+        final float held = Math.max(0f, grabAnimation * 2f - 1f);
+        final int knobWidth = KNOB_WIDTH + Math.round(2f * Math.min(1f, grabAnimation * 2f));
+        final int knobHeight = KNOB_HEIGHT + Math.round(2f * held);
+        final float exactX = knobCenter - knobWidth / 2f;
+        final int knobX = Mth.floor(exactX);
+        final int knobY = getY() + (height - knobHeight) / 2;
 
-        drawCard(graphics, x0, y0, x0 + width, y0 + height, 0xFF1A1A1C, 0xFF000000 | border);
+        graphics.pose().pushPose();
 
-        final int fillWidth = (int) (width * fraction());
-        if (fillWidth > 1) {
-            final float boost = 1f + activeAnimation * 0.4f;
-            final int red = Math.min(255, (int) (channels[0] / 3f * boost));
-            final int green = Math.min(255, (int) (channels[1] / 3f * boost));
-            final int blue = Math.min(255, (int) (channels[2] / 3f * boost));
-            graphics.fill(x0 + 1, y0 + 1, Math.min(x0 + fillWidth, x0 + width - 1), y0 + height - 1, 0xFF000000 | (red << 16) | (green << 8) | blue);
-        }
+        graphics.pose().translate(exactX - knobX, 0f, 0f);
+        frame(graphics, knobX, knobY, knobX + knobWidth, knobY + knobHeight, opaque(mixRgb(0xB0B0B7, 0xFFFFFF, Math.max(activeAnimation * 0.6f, held))), opaque(mixRgb(mixRgb(0x3E3E46, 0x56565F, activeAnimation), accent, held)), 1);
 
-        final int thumbX = x0 + Math.max(0, Math.min(width - 3, fillWidth - 1));
-        graphics.fill(thumbX, y0, thumbX + 3, y0 + height, accent);
-
-        if (activeAnimation > 0.05f) {
-            final int glowAlpha = (int) (0x50 * activeAnimation);
-            final int glow = (glowAlpha << 24) | (channels[0] << 16) | (channels[1] << 8) | channels[2];
-            graphics.fill(thumbX - 1, y0 + 1, thumbX, y0 + height - 1, glow);
-            graphics.fill(thumbX + 3, y0 + 1, thumbX + 4, y0 + height - 1, glow);
-        }
-
-        final String text = integerMode ? String.valueOf((long) getValueRaw()) : String.format("%.3f", getValueRaw());
-        graphics.drawString(client.font, text, x0 + (width - client.font.width(text)) / 2, y0 + (height - client.font.lineHeight) / 2 + 1, 0xFFD0D0D0, false);
+        graphics.pose().popPose();
     }
 
     @Override

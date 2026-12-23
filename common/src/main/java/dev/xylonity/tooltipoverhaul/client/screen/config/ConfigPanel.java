@@ -1,6 +1,5 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
-import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
 import dev.xylonity.tooltipoverhaul.config.wrapper.ConfigEntry;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -11,15 +10,18 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
+import org.lwjgl.glfw.GLFW;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigMotion.*;
 import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
 
 /**
@@ -29,6 +31,9 @@ final class ConfigPanel extends AbstractWidget {
 
     private final List<ConfigEntryRow> allRows = new ArrayList<>();
     private final List<ConfigEntryRow> visibleRows = new ArrayList<>();
+
+    private final Map<String, Float> headerY = new HashMap<>();
+    private final Map<String, Long> headerAppear = new HashMap<>();
 
     private double scroll = 0;
     private double targetScroll = 0;
@@ -40,37 +45,32 @@ final class ConfigPanel extends AbstractWidget {
     private String query = "";
     private String category = null;
 
-    private long revealStart = -1L;
+    private boolean firstReveal = true;
+    private long emptySince = Util.getMillis();
+    private float scrollbarAnim;
 
-    private List<Component> pendingTooltip = null;
+    private List<ConfigTooltipRenderer.Line> pendingTooltip = null;
     private ConfigEntryRow pendingTooltipRow = null;
     private ConfigEntryRow tooltipRow = null;
     private long tooltipSince = 0;
     private int tooltipX;
     private int tooltipY;
 
-    private static final int PADDING = 8;
-    private static final int CATEGORY_HEIGHT = 18;
-
     interface SwatchClickListener {
-        void onSwatchClicked(ConfigEntryRow row, int partIndex, int x, int y);
+        void onSwatchClicked(ConfigEntryRow row, int partIndex, ConfigPopup.Anchor anchor);
     }
 
     private SwatchClickListener swatchClickListener = null;
     private final ConfigModalHost modals;
-    private final int screenWidth;
-    private final int screenHeight;
 
     void setSwatchClickListener(SwatchClickListener listener) {
         this.swatchClickListener = listener;
     }
 
-    ConfigPanel(int x, int y, int width, int height, int accent, ConfigModalHost modals, int screenWidth, int screenHeight) {
+    ConfigPanel(int x, int y, int width, int height, int accent, ConfigModalHost modals) {
         super(x, y, width, height, Component.empty());
         this.accent = accent;
         this.modals = modals;
-        this.screenWidth = screenWidth;
-        this.screenHeight = screenHeight;
     }
 
     void tickPanel() {
@@ -84,7 +84,7 @@ final class ConfigPanel extends AbstractWidget {
     }
 
     void addEntry(Field field, ConfigEntry configEntry, Object snapshotValue) {
-        allRows.add(new ConfigEntryRow(field, configEntry, snapshotValue, accent, modals, screenWidth, screenHeight, this::applyToFields));
+        allRows.add(new ConfigEntryRow(field, configEntry, snapshotValue, accent, modals, this::applyToFields));
         visibleRows.add(allRows.get(allRows.size() - 1));
 
         recalcLayout();
@@ -92,15 +92,17 @@ final class ConfigPanel extends AbstractWidget {
 
     void setQuery(String query) {
         this.query = query == null ? "" : query;
-        applyFilter();
+        applyFilter(false);
     }
 
     void setCategory(String category) {
         this.category = category;
-        applyFilter();
+        applyFilter(true);
     }
 
-    private void applyFilter() {
+    private void applyFilter(boolean cascade) {
+        final Set<ConfigEntryRow> before = new HashSet<>(visibleRows);
+
         visibleRows.clear();
 
         final boolean searching = !query.isBlank();
@@ -121,15 +123,42 @@ final class ConfigPanel extends AbstractWidget {
 
         recalcLayout();
 
-        revealStart = -1L;
         targetScroll = 0;
-        scroll = 0;
+        if (cascade) {
+            scroll = 0;
+            headerY.clear();
+            headerAppear.clear();
+            before.clear();
+        }
+
+        for (final ConfigEntryRow row : allRows) {
+            if (!before.contains(row) || !visibleRows.contains(row)) {
+                row.layoutY = Float.NaN;
+            }
+
+        }
+
+        final long start = Util.getMillis() + (firstReveal ? 90L : 0L);
+        int fresh = 0;
+        for (final ConfigEntryRow row : visibleRows) {
+            if (!before.contains(row)) {
+                row.appearAt = start + (cascade ? Math.min(fresh, 14) * 26L : Math.min(fresh, 10) * 18L);
+                fresh++;
+            }
+
+        }
+
+        if (visibleRows.isEmpty() && (cascade || !before.isEmpty())) {
+            emptySince = start;
+        }
+
+        firstReveal = false;
     }
 
     private boolean showHeaders() {
         if (!query.isBlank() || category == null) {
             final Set<String> keys = new HashSet<>();
-            for (ConfigEntryRow entryRow : visibleRows) {
+            for (final ConfigEntryRow entryRow : visibleRows) {
                 keys.add(entryRow.categoryKey());
             }
 
@@ -140,14 +169,23 @@ final class ConfigPanel extends AbstractWidget {
     }
 
     void applyToFields() {
-        for (ConfigEntryRow entryRow : allRows) {
+        for (final ConfigEntryRow entryRow : allRows) {
             entryRow.writeToField();
         }
 
     }
 
     void resetAllToDefault() {
-        for (ConfigEntryRow entryRow : allRows) {
+        final long now = Util.getMillis();
+        int changed = 0;
+        for (final ConfigEntryRow entryRow : visibleRows) {
+            if (entryRow.resetToDefault()) {
+                entryRow.flashAt = now + Math.min(changed++, 16) * 22L;
+            }
+
+        }
+
+        for (final ConfigEntryRow entryRow : allRows) {
             entryRow.resetToDefault();
         }
 
@@ -159,7 +197,7 @@ final class ConfigPanel extends AbstractWidget {
 
     int countModified() {
         int count = 0;
-        for (ConfigEntryRow entryRow : allRows) {
+        for (final ConfigEntryRow entryRow : allRows) {
             if (entryRow.isModified()) {
                 count++;
             }
@@ -170,20 +208,20 @@ final class ConfigPanel extends AbstractWidget {
     }
 
     private int contentWidth() {
-        return width - 16;
+        return width - FORM_PADDING - SCROLLBAR_ZONE;
     }
 
     private int rowLeft() {
-        return getX() + PADDING;
+        return getX() + FORM_PADDING;
     }
 
     private int topPad() {
-        return showHeaders() ? 4 : PADDING;
+        return showHeaders() ? 2 : FORM_PADDING;
     }
 
     private void recalcLayout() {
         final int width = contentWidth();
-        for (ConfigEntryRow entryRow : visibleRows) {
+        for (final ConfigEntryRow entryRow : visibleRows) {
             entryRow.recalcHeight(width);
         }
 
@@ -199,17 +237,17 @@ final class ConfigPanel extends AbstractWidget {
                 height += ConfigFormEntry.ROW_GAP;
             }
 
-            String category = visibleRows.get(i).categoryKey();
+            final String category = visibleRows.get(i).categoryKey();
             if (headers && !category.equals(lastCategory)) {
-                height += CATEGORY_HEIGHT;
+                height += SECTION_HEIGHT;
             }
 
             lastCategory = category;
-            height += visibleRows.get(i).height;
+            height += visibleRows.get(i).fullHeight();
         }
 
         // Bottom margin
-        return height + PADDING;
+        return height + FORM_PADDING;
     }
 
     private boolean scrollable() {
@@ -231,9 +269,12 @@ final class ConfigPanel extends AbstractWidget {
         pendingTooltip = null;
         pendingTooltipRow = null;
 
+        for (final ConfigEntryRow row : allRows) {
+            row.tickExpand();
+        }
+
         if (!draggingScrollbar && scroll != targetScroll) {
-            final double dragging = targetScroll - scroll;
-            scroll = Math.abs(dragging) < 0.5 ? targetScroll : scroll + dragging * 0.25;
+            scroll = Math.abs(targetScroll - scroll) < 0.3 ? targetScroll : approach((float) scroll, (float) targetScroll, 20f);
 
             clampScroll();
         }
@@ -242,65 +283,87 @@ final class ConfigPanel extends AbstractWidget {
         final int y = getY();
         final int addX = x + width;
         final int addY = y + height;
-        graphics.fill(x, y, addX, addY, 0xFF111111);
+        renderPanel(graphics, x, y, addX, addY);
 
-        for (int i = 0; i < 4; i++) {
-            graphics.fill(x, y + i, addX, y + i + 1, (Math.max(0, 30 - i * 8)) << 24);
-        }
+        graphics.enableScissor(x + 1, y + 1, addX - 1, addY - 1);
 
-        graphics.enableScissor(x, y, addX, addY);
-
+        final long now = Util.getMillis();
         if (visibleRows.isEmpty()) {
-            renderEmptyState(graphics, x, y, addY);
+            renderEmptyState(graphics, x, y, addY, now);
         }
 
         final boolean headers = showHeaders();
-        final long now = Util.getMillis();
-        if (revealStart < 0L) {
-            revealStart = now;
-        }
-
-        final int rowLength = rowLeft();
+        final boolean inPanel = isIn(mx, my);
+        final int rowLeft = rowLeft();
         final int rowWidth = contentWidth();
-        int categoryY = y + topPad() - (int) scroll;
+        final Set<String> seenHeaders = new HashSet<>();
+
+        float contentY = topPad();
         String lastCategory = null;
 
+        // Height added by open text fields above
+        int extra = 0;
+
         for (int i = 0; i < visibleRows.size(); i++) {
-            ConfigEntryRow row = visibleRows.get(i);
+            final ConfigEntryRow row = visibleRows.get(i);
             if (i > 0) {
-                categoryY += ConfigFormEntry.ROW_GAP;
+                contentY += ConfigFormEntry.ROW_GAP;
             }
 
-            String category = row.categoryKey();
-            final float entrance = AnimationUtils.easeOutCubic(Mth.clamp((now - revealStart - Math.min(i, 12) * 35L) / 170f, 0f, 1f));
+            final String category = row.categoryKey();
             if (headers && !category.equals(lastCategory)) {
-                if (categoryY + CATEGORY_HEIGHT >= y && categoryY <= addY) {
-                    renderCategoryHeader(graphics, categoryLabel(category), rowLength, categoryY, rowWidth, entrance);
+                int repeat = 0;
+                while (!seenHeaders.add(category + '#' + repeat)) {
+                    repeat++;
                 }
 
-                categoryY += CATEGORY_HEIGHT;
+                final String header = category + '#' + repeat;
+                headerAppear.putIfAbsent(header, Math.max(row.appearAt, now));
+                final float shown = approach(headerY.getOrDefault(header, contentY), contentY, 18f);
+                headerY.put(header, shown);
+
+                final float headerTop = y + shown + extra - (float) scroll;
+                if (headerTop + SECTION_HEIGHT >= y && headerTop <= addY) {
+                    renderSectionHeader(graphics, Minecraft.getInstance().font, categoryLabel(category), rowLeft, headerTop, ease((now - headerAppear.get(header)) / 300f));
+                }
+
+                contentY += SECTION_HEIGHT;
             }
 
             lastCategory = category;
 
-            final int rowH = row.height;
-            if (categoryY + rowH >= y && categoryY <= addY) {
-                final boolean inPanel = mx >= x && mx <= addX && my >= y && my <= addY;
-                final boolean hovered = inPanel && mx >= rowLength && mx <= rowLength + rowWidth && my >= categoryY && my <= categoryY + rowH;
+            row.layoutY = Float.isNaN(row.layoutY) ? contentY : approach(row.layoutY, contentY, 18f);
+            final float rowTop = y + row.layoutY + extra - (float) scroll;
 
-                row.render(graphics, i, categoryY, rowLength, rowWidth, mx, my, hovered, entrance, partialTick);
+            final int rowH = row.fullHeight();
+            if (rowTop + rowH >= y && rowTop <= addY) {
+                final int drawnTop = Mth.floor(rowTop);
+                final boolean hovered = inPanel && mx >= rowLeft && mx <= rowLeft + rowWidth && my >= drawnTop && my <= drawnTop + rowH;
+
+                row.render(graphics, rowTop, rowLeft, rowWidth, mx, my, hovered, ease((now - row.appearAt) / 300f), partialTick);
 
                 if (hovered) {
-                    captureTooltip(row, mx, my, rowLength, rowWidth);
+                    captureTooltip(row, mx, my, rowLeft, rowWidth);
+                }
+
+                final int overflow = row.overflowBelow(addY);
+                if (overflow > 0) {
+                    targetScroll = Math.max(targetScroll, scroll + overflow);
                 }
 
             }
             else {
-                row.hoverStart = 0;
+                row.hide();
             }
 
-            categoryY += rowH;
+            extra += row.extraHeight();
+            contentY += row.height;
         }
+
+        clampScroll();
+
+        headerY.keySet().retainAll(seenHeaders);
+        headerAppear.keySet().retainAll(seenHeaders);
 
         graphics.disableScissor();
 
@@ -309,45 +372,21 @@ final class ConfigPanel extends AbstractWidget {
             tooltipSince = Util.getMillis();
         }
 
-        renderEdgeFades(graphics, x, y, addX, addY);
-
-        drawNotchedBorder(graphics, x, y, addX, addY, 0xFF1E1E22);
+        ConfigScroll.renderEdges(graphics, x + 2, y + 1, addX - 2, addY - 1, scroll, Math.max(0, totalContentHeight() - height));
 
         renderScrollbar(graphics, mx, my);
     }
 
-    private void renderEdgeFades(GuiGraphics graphics, int x, int y, int addX, int addY) {
-        final double maxScroll = Math.max(0, totalContentHeight() - height);
-
-        if (scroll > 1) {
-            for (int i = 0; i < 10; i++) {
-                final float fade = 1f - i / 10f;
-                graphics.fill(x, y + i, addX - 4, y + i + 1, ((int) (0xD0 * fade * fade) << 24) | 0x111111);
-            }
-
-        }
-
-        if (scroll < maxScroll - 1) {
-            for (int i = 0; i < 10; i++) {
-                final float fade = 1f - i / 10f;
-                graphics.fill(x, addY - 1 - i, addX - 4, addY - i, ((int) (0xD0 * fade * fade) << 24) | 0x111111);
-            }
-
-        }
-
-    }
-
-    private void renderEmptyState(GuiGraphics graphics, int x, int y, int addY) {
-        final Minecraft minecraft = Minecraft.getInstance();
+    private void renderEmptyState(GuiGraphics graphics, int x, int y, int addY, long now) {
+        final Font font = Minecraft.getInstance().font;
         final String text = query.isBlank() ? I18n.get("tooltipoverhaul.config.empty") : I18n.get("tooltipoverhaul.config.empty_search", query);
-        final int textY = y + (addY - y - minecraft.font.lineHeight) / 2;
 
-        graphics.drawString(minecraft.font, text, x + (width - minecraft.font.width(text)) / 2, textY, 0xFF4A4A4A, false);
+        drawRising(graphics, font, text, x + (width - font.width(text)) / 2, y + (addY - y - font.lineHeight) / 2, TEXT_MUTED, ease((now - emptySince) / 300f));
     }
 
     private void captureTooltip(ConfigEntryRow row, int mx, int my, int rowLeft, int rowWidth) {
         if (row.swatchHovered) {
-            pendingTooltip = List.of(Component.translatable("tooltipoverhaul.config.swatch_hint"));
+            pendingTooltip = List.of(ConfigTooltipRenderer.Line.of(Component.translatable("tooltipoverhaul.config.swatch_hint")));
             pendingTooltipRow = row;
             tooltipX = mx;
             tooltipY = my;
@@ -370,7 +409,8 @@ final class ConfigPanel extends AbstractWidget {
             return;
         }
 
-        final List<Component> lines = row.tooltipLines();
+        final List<ConfigTooltipRenderer.Line> lines = row.hiddenTexts();
+        lines.addAll(row.tooltipLines());
         if (!lines.isEmpty()) {
             pendingTooltip = lines;
             pendingTooltipRow = row;
@@ -385,28 +425,20 @@ final class ConfigPanel extends AbstractWidget {
             return;
         }
 
-        final float fade = AnimationUtils.easeOutQuad(Mth.clamp((Util.getMillis() - tooltipSince) / 120f, 0f, 1f));
-        final int maxTextWidth = 200;
-        final List<FormattedCharSequence> wrapped = new ArrayList<>();
-        for (Component line : pendingTooltip) {
-            wrapped.addAll(font.split(line, maxTextWidth));
-        }
-
-        ConfigTooltipRenderer.render(graphics, font, List.of(new ConfigTooltipRenderer.Section(wrapped, 0xDDDDDD)), tooltipX, tooltipY, screenWidth, screenHeight, 4, accent, fade);
-    }
-
-    private void renderCategoryHeader(GuiGraphics graphics, String category, int x, int y, int width, float entrance) {
-        final int slide = Math.round((1f - entrance) * 16f);
-        renderSectionHeader(graphics, Minecraft.getInstance().font, category, x + slide, y,
-                width, accent, Math.round(0xFF * entrance));
+        ConfigTooltipRenderer.render(graphics, font, pendingTooltip, tooltipX, tooltipY, screenWidth, screenHeight, ease((Util.getMillis() - tooltipSince) / 160f));
     }
 
     private void renderScrollbar(GuiGraphics graphics, int mx, int my) {
         if (!scrollable()) {
+            scrollbarAnim = 0f;
             return;
         }
 
-        ConfigScroll.render(graphics, getX() + width, scrollbarGeometry(), accent, mx, my, draggingScrollbar);
+        final ConfigScroll.Geometry bar = scrollbarGeometry();
+        final boolean engaged = draggingScrollbar || Math.abs(targetScroll - scroll) > 0.5 || ConfigScroll.isHovered(getX() + width, bar, mx, my);
+        scrollbarAnim = approach(scrollbarAnim, engaged ? 1f : 0f, engaged ? 16f : 3f);
+
+        ConfigScroll.render(graphics, getX() + width, bar, scrollbarAnim);
     }
 
     private ConfigScroll.Geometry scrollbarGeometry() {
@@ -420,7 +452,7 @@ final class ConfigPanel extends AbstractWidget {
         }
 
         draggingScrollbar = false;
-        targetScroll -= delta * 24.0;
+        targetScroll -= delta * 28.0;
 
         clampScroll();
 
@@ -434,8 +466,7 @@ final class ConfigPanel extends AbstractWidget {
         }
 
         if (scrollable()) {
-            final int tx = getX() + width - 6;
-            if (mx >= tx) {
+            if (mx >= getX() + width - SCROLLBAR_ZONE) {
                 ConfigScroll.Geometry bar = scrollbarGeometry();
                 final double maximum = Math.max(1, totalContentHeight() - height);
                 if (my >= bar.thumbTop() && my <= bar.thumbTop() + bar.thumbHeight()) {
@@ -444,7 +475,6 @@ final class ConfigPanel extends AbstractWidget {
                 }
                 else {
                     targetScroll = ConfigScroll.valueFromMouse(my, bar, maximum);
-                    scroll = targetScroll;
 
                     clampScroll();
                 }
@@ -454,27 +484,13 @@ final class ConfigPanel extends AbstractWidget {
 
         }
 
-        final boolean headers = showHeaders();
-        int contentY = getY() + topPad() - (int) scroll;
-        String lastCategory = null;
-        for (int i = 0; i < visibleRows.size(); i++) {
-            final ConfigEntryRow row = visibleRows.get(i);
-            if (i > 0) {
-                contentY += ConfigFormEntry.ROW_GAP;
-            }
-
-            final String category = row.categoryKey();
-            if (headers && !category.equals(lastCategory)) {
-                contentY += CATEGORY_HEIGHT;
-            }
-
-            lastCategory = category;
-            if (my >= contentY && my <= contentY + row.height && mx >= rowLeft() && mx <= rowLeft() + contentWidth()) {
+        for (final ConfigEntryRow row : visibleRows) {
+            if (my >= row.currentY && my <= row.currentY + row.fullHeight() && mx >= rowLeft() && mx <= rowLeft() + contentWidth()) {
                 for (int[] hit : row.swatchHits) {
                     if (button == 0 && mx >= hit[0] && mx < hit[0] + hit[3] && my >= hit[1] && my < hit[1] + hit[3]) {
                         clearFocused();
                         if (swatchClickListener != null) {
-                            swatchClickListener.onSwatchClicked(row, hit[2], (int) mx, (int) my);
+                            swatchClickListener.onSwatchClicked(row, hit[2], new ConfigPopup.Anchor(hit[0], hit[1], hit[3], hit[3]));
                         }
 
                         return true;
@@ -482,7 +498,7 @@ final class ConfigPanel extends AbstractWidget {
 
                 }
 
-                if (row.clickedReset(mx, my, button, rowLeft(), contentY, contentWidth())) {
+                if (row.clickedReset(mx, my, button)) {
                     clearFocused();
                     return true;
                 }
@@ -497,7 +513,6 @@ final class ConfigPanel extends AbstractWidget {
                 return true;
             }
 
-            contentY += row.height;
         }
 
         clearFocused();
@@ -537,12 +552,26 @@ final class ConfigPanel extends AbstractWidget {
 
     @Override
     public boolean keyPressed(int key, int scanCode, int modifiers) {
+        if (focused != null && focused.widget instanceof EditBox && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)) {
+            clearFocused();
+            return true;
+        }
+
         return (focused != null && focused.keyPressed(key, scanCode, modifiers)) || super.keyPressed(key, scanCode, modifiers);
     }
 
     @Override
     public boolean charTyped(char character, int modifiers) {
         return (focused != null && focused.charTyped(character, modifiers)) || super.charTyped(character, modifiers);
+    }
+
+    boolean releaseEditing() {
+        if (focused == null || !focused.isEditing()) {
+            return false;
+        }
+
+        clearFocused();
+        return true;
     }
 
     private boolean isIn(double mx, double my) {

@@ -6,31 +6,37 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.drawCard;
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.playClickSound;
-import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.*;
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigMotion.approach;
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
+import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.mixRgb;
 
 /**
  * Search box field
  */
 final class SearchBox extends EditBox {
 
+    static final int TEXT_PADDING = 18;
+
+    private static final int CLEAR_ZONE = 14;
+
     private float focusAnimation;
+    private float hoverAnimation;
+    private float clearHoverAnimation;
     private final int accent;
 
     SearchBox(Font font, int x, int y, int width, int height, int accent) {
         super(font, x, y, width, height, Component.literal("Search"));
         this.accent = accent;
         setBordered(false);
-        setTextColor(0xFFCCCCCC);
-        setTextColorUneditable(0xFF555555);
+        setTextColor(0xFFDADADF);
+        setTextColorUneditable(0xFF55555B);
         setMaxLength(128);
         setHint(Component.translatable("tooltipoverhaul.config.search"));
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0 && !getValue().isEmpty() && mouseX >= getX() + getWidth() - 12 && mouseX < getX() + getWidth() && mouseY >= getY() && mouseY < getY() + getHeight()) {
+        if (button == 0 && overClear(mouseX, mouseY)) {
             setValue("");
             playClickSound();
             return true;
@@ -39,36 +45,45 @@ final class SearchBox extends EditBox {
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
+    private boolean overClear(double mouseX, double mouseY) {
+        return !getValue().isEmpty() && isMouseOver(mouseX, mouseY) && mouseX >= getX() + getWidth() - CLEAR_ZONE;
+    }
+
+    /**
+     * The text ends before the clear icon
+     */
+    @Override
+    public int getInnerWidth() {
+        return width - TEXT_PADDING - CLEAR_ZONE;
+    }
+
     @Override
     public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         final int x0 = getX();
         final int y0 = getY();
-        final int width = getWidth();
+        final int x1 = x0 + getWidth();
         final int height = getHeight();
-        final int x1 = x0 + width;
-        final int y1 = y0 + height;
-        final boolean engaged = mouseX >= x0 && mouseX < x1 && mouseY >= y0 && mouseY < y1 || isFocused();
-        focusAnimation = engaged ? Math.min(1f, focusAnimation + 0.12f) : Math.max(0f, focusAnimation - 0.06f);
+        final boolean hovered = isMouseOver(mouseX, mouseY);
+        hoverAnimation = approach(hoverAnimation, hovered ? 1f : 0f, hovered ? 16f : 8f);
+        focusAnimation = approach(focusAnimation, isFocused() ? 1f : 0f, 14f);
 
-        final int borderTarget = isFocused() ? accent & 0x00FFFFFF : dimAccent(accent);
-        drawCard(graphics, x0, y0, x1, y1, 0xFF151517, 0xFF000000 | mixRgb(0x26262A, borderTarget, focusAnimation));
+        final int border = mixRgb(mixRgb(INPUT_BORDER, FIELD_BORDER_HOVER, hoverAnimation), accent, focusAnimation);
+        frame(graphics, x0, y0, x1, y0 + height, opaque(mixRgb(INPUT, INPUT_HOVER, Math.max(hoverAnimation, focusAnimation))), opaque(border), 1);
 
-        final int[] channels = rgb(accent);
-        int iconColor = 0xFF000000 | ((int) (0x48 + (channels[0] - 0x48) * focusAnimation) << 16) | ((int) (0x48 + (channels[1] - 0x48) * focusAnimation) << 8) | (int) (0x48 + (channels[2] - 0x48) * focusAnimation);
-        ConfigIconButton.drawIcon(graphics, ConfigIconButton.Icon.SEARCH, x0 + 5, y0 + (height - ConfigIconButton.Icon.SEARCH.height) / 2, iconColor);
+        final ConfigIconButton.Icon icon = ConfigIconButton.Icon.SEARCH;
+        ConfigIconButton.drawIcon(graphics, icon, x0 + 5, y0 + (height - icon.height) / 2, opaque(mixRgb(0x55555C, 0xBDBDC4, Math.max(focusAnimation, hoverAnimation * 0.4f))));
 
-        final Minecraft client = Minecraft.getInstance();
         if (!getValue().isEmpty()) {
-            final boolean clearHovered = mouseX >= x1 - 12 && mouseX < x1 && mouseY >= y0 && mouseY < y1;
-            graphics.drawString(client.font, "\u00d7", x1 - 9, y0 + (height - client.font.lineHeight) / 2 + 1, clearHovered ? accent : 0xFF666666, false);
+            clearHoverAnimation = approach(clearHoverAnimation, overClear(mouseX, mouseY) ? 1f : 0f, 18f);
+            PixelIcon.CLEAR.draw(graphics, x1 - 10, y0 + (height - PixelIcon.CLEAR.height) / 2, opaque(mixRgb(0x6A6A72, 0xFFFFFF, clearHoverAnimation)));
         }
 
-        final int textPaddingX = 20;
-        final int offsetY = (height - client.font.lineHeight) / 2 + 1;
+        final int offsetY = (height - Minecraft.getInstance().font.lineHeight) / 2 + 1;
+
         graphics.pose().pushPose();
 
-        graphics.pose().translate(textPaddingX, offsetY, 0);
-        super.renderWidget(graphics, mouseX - textPaddingX, mouseY - offsetY, partialTick);
+        graphics.pose().translate(TEXT_PADDING, offsetY, 0);
+        super.renderWidget(graphics, mouseX - TEXT_PADDING, mouseY - offsetY, partialTick);
 
         graphics.pose().popPose();
     }

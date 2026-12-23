@@ -1,13 +1,11 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
-import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
 import dev.xylonity.tooltipoverhaul.client.util.Palette;
 import dev.xylonity.tooltipoverhaul.config.ConfigManager;
 import dev.xylonity.tooltipoverhaul.config.TooltipsConfig;
 import dev.xylonity.tooltipoverhaul.config.parser.ConfigColorParser;
 import dev.xylonity.tooltipoverhaul.config.wrapper.AutoConfig;
 import dev.xylonity.tooltipoverhaul.config.wrapper.ConfigEntry;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -15,7 +13,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
 import java.lang.reflect.Field;
@@ -25,8 +22,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigMotion.*;
 import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
-import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.rgb;
 import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.colorEntries;
 import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.formatHex;
 import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.withAlpha;
@@ -42,6 +39,11 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
 
     private ConfigEntryRow pickerRow = null;
     private int pickerPartIndex = -1;
+
+    private int framesX;
+    private float searchAnim;
+    private float changesAnim;
+    private int shownChanges;
 
     private final Map<Field, Object> snapshot = new LinkedHashMap<>();
 
@@ -103,7 +105,7 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
     @Override
     protected void initScreen() {
         final int panelTop = HEADER_HEIGHT + 6;
-        final int panelBottom = this.height - 36;
+        final int panelBottom = this.height - FOOTER_HEIGHT;
 
         final List<Field> entryFields = new ArrayList<>();
         final Map<String, Integer> categoryCounts = new LinkedHashMap<>();
@@ -119,15 +121,15 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
         }
 
         final boolean hasSidebar = categoryCounts.size() >= 2;
-        final int sidebarWidth = hasSidebar ? Mth.clamp(this.width / 5, 84, 120) : 0;
-        final int panelLeft = hasSidebar ? 10 + sidebarWidth + 6 : 16;
+        final int sidebarWidth = hasSidebar ? ConfigCategorySidebar.preferredWidth(categoryCounts, entryFields.size(), this.width / 4) : 0;
+        final int panelLeft = hasSidebar ? MARGIN + sidebarWidth + 8 : MARGIN;
 
         final int formTop = panelTop + (hasSidebar ? 0 : 24);
-        this.panel = new ConfigPanel(panelLeft, formTop, this.width - panelLeft - 10, Math.max(0, panelBottom - formTop), accent, modals, width, height);
+        this.panel = new ConfigPanel(panelLeft, formTop, this.width - panelLeft - MARGIN, Math.max(0, panelBottom - formTop), accent, modals);
         this.panel.setSwatchClickListener(this::openColorPicker);
 
         if (hasSidebar) {
-            this.sidebar = new ConfigCategorySidebar(10, panelTop, sidebarWidth,
+            this.sidebar = new ConfigCategorySidebar(MARGIN, panelTop, sidebarWidth,
                     Math.max(0, panelBottom - panelTop - 24), accent, categoryCounts, entryFields.size(),
                     key -> {
                         selectedCategory = key;
@@ -144,7 +146,7 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
 
         this.addRenderableWidget(this.panel);
 
-        addRenderableWidget(new FlatButton(hasSidebar ? 10 : 16, hasSidebar ? panelBottom - 18 : panelTop,
+        addRenderableWidget(new FlatButton(MARGIN, hasSidebar ? panelBottom - 18 : panelTop,
                 hasSidebar ? sidebarWidth : 100, 18, Component.translatable("tooltipoverhaul.config.global_preview"), button -> {
             panel.applyToFields();
             Palette.reload();
@@ -152,11 +154,12 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
         }, accent));
 
         final int searchWidth = Math.min(200, this.width / 3);
-        final int searchX = this.width - searchWidth - 14;
+        final int searchX = this.width - searchWidth - MARGIN;
         final int searchY = (HEADER_HEIGHT - 16) / 2 - 1;
 
         final int framesWidth = this.font.width(I18n.get("tooltipoverhaul.config.custom_frames")) + 16;
-        addRenderableWidget(new FlatButton(searchX - framesWidth - 8, searchY, framesWidth, 16, Component.translatable("tooltipoverhaul.config.custom_frames"),
+        framesX = searchX - framesWidth - 6;
+        addRenderableWidget(new FlatButton(framesX, searchY, framesWidth, 16, Component.translatable("tooltipoverhaul.config.custom_frames"),
                 button -> {
                         panel.applyToFields();
                         minecraft.setScreen(FrameSourceScreen.editorOrSelector(this, accent));
@@ -187,17 +190,17 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
             this.searchBox.setValue(searchQuery);
         }
 
-        addCenteredFooterButtons(90, 8,
+        addCenteredFooterButtons(90,
                 new FooterAction(CommonComponents.GUI_DONE, () -> {
                     panel.applyToFields();
                     ConfigManager.save(configClass);
                     returnToParent();
-                }, true, 60),
+                }, true),
                 new FooterAction(Component.translatable("tooltipoverhaul.config.cancel"), () -> {
                     restoreSnapshot();
                     returnToParent();
-                }, false, 120),
-                new FooterAction(Component.translatable("tooltipoverhaul.config.reset_all"), panel::resetAllToDefault, false, 180));
+                }, false),
+                new FooterAction(Component.translatable("tooltipoverhaul.config.reset_all"), panel::resetAllToDefault, false));
     }
 
     @Override
@@ -230,10 +233,23 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
             return true;
         }
 
+        if (key == GLFW.GLFW_KEY_ESCAPE && panel != null && panel.releaseEditing()) {
+            return true;
+        }
+
         return super.handleKeyPressed(key, scancode, modifiers);
     }
 
-    private void openColorPicker(ConfigEntryRow row, int partIndex, int x, int y) {
+    @Override
+    protected boolean handleMouseClicked(double mouseX, double mouseY, int button) {
+        if (panel != null && !panel.isMouseOver(mouseX, mouseY)) {
+            panel.releaseEditing();
+        }
+
+        return super.handleMouseClicked(mouseX, mouseY, button);
+    }
+
+    private void openColorPicker(ConfigEntryRow row, int partIndex, ConfigPopup.Anchor anchor) {
         if (!(row.widget instanceof EditBox box)) {
             return;
         }
@@ -253,7 +269,7 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
 
         pickerRow = row;
         pickerPartIndex = partIndex;
-        modals.open(new ColorLevelPicker(x, y, HEADER_HEIGHT + 4, this.width, this.height, accent, initial, false, argb -> applyPickedColor(pickerRow, pickerPartIndex, argb)));
+        modals.open(new ColorLevelPicker(anchor, accent, initial, false, argb -> applyPickedColor(pickerRow, pickerPartIndex, argb)));
 
         playClickSound();
     }
@@ -286,15 +302,27 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
     }
 
     @Override
+    protected int titleX() {
+        return sidebar != null ? super.titleX() : MARGIN + FORM_PADDING + ConfigFormEntry.TEXT_INSET;
+    }
+
+    @Override
+    protected int titleRight() {
+        return framesX - 12;
+    }
+
+    @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderScreenShell(graphics, meta != null ? meta.description() : "");
         renderHeaderInfo(graphics);
 
-        super.render(graphics, mouseX, mouseY, partialTick);
+        // Nothing underneath reacts to the cursor while a modal is open
+        final boolean blocked = modals.isOpen();
+        super.render(graphics, blocked ? -10000 : mouseX, blocked ? -10000 : mouseY, partialTick);
 
         renderModifiedCounter(graphics);
 
-        if (panel != null) {
+        if (panel != null && !blocked) {
             panel.renderPendingTooltip(graphics, font, width, height);
         }
 
@@ -307,21 +335,11 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
             return;
         }
 
-        final String text;
-        if (!searchQuery.isBlank()) {
-            final int results = panel.visibleCount();
-            text = I18n.get(results == 1 ? "tooltipoverhaul.config.result" : "tooltipoverhaul.config.results", results);
-        }
-        else {
-            final int total = snapshot.size();
-            text = I18n.get(total == 1 ? "tooltipoverhaul.config.option" : "tooltipoverhaul.config.options", total) + (meta != null ? " \u00b7 " + meta.file() + ".toml" : "");
-        }
+        searchAnim = approach(searchAnim, searchQuery.isBlank() ? 0f : 1f, 14f);
 
-        final int alpha = (int) (0xFF * AnimationUtils.easeOutCubic(Mth.clamp((Util.getMillis() - openedAt - 120) / 240f, 0f, 1f)));
-        if (alpha >= 0x10) {
-            graphics.drawString(font, text, width - 14 - font.width(text), 34, withAlpha(0x4A4A4A, alpha), false);
-        }
-
+        final int count = panel.visibleCount();
+        final String results = I18n.get(count == 1 ? "tooltipoverhaul.config.result" : "tooltipoverhaul.config.results", count);
+        drawRising(graphics, font, results, width - MARGIN - font.width(results), searchBox.getY() + searchBox.getHeight() + 4, TEXT_MUTED, searchAnim);
     }
 
     private void renderModifiedCounter(GuiGraphics graphics) {
@@ -329,20 +347,22 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
             return;
         }
 
+        // Keeps the last count while it fades out
         final int modified = panel.countModified();
-        if (modified <= 0) {
+        if (modified > 0) {
+            shownChanges = modified;
+        }
+
+        changesAnim = approach(changesAnim, modified > 0 ? 1f : 0f, 12f);
+        if (changesAnim < 0.03f) {
             return;
         }
 
-        final String text = I18n.get(modified == 1 ? "tooltipoverhaul.config.change" : "tooltipoverhaul.config.changes", modified);
-        final int textX = width - 14 - font.width(text);
-        final int textY = height - 22;
-
-        // Accent dot next to the pending changes counter
-        final int[] ac = rgb(accent);
-        graphics.fill(textX - 8, textY + 2, textX - 4, textY + 6, 0xFF000000 | (ac[0] << 16) | (ac[1] << 8) | ac[2]);
-
-        graphics.drawString(font, text, textX, textY, withAlpha(accent, 0xE0), false);
+        final String text = I18n.get(shownChanges == 1 ? "tooltipoverhaul.config.change" : "tooltipoverhaul.config.changes", shownChanges);
+        graphics.pose().pushPose();
+        graphics.pose().translate((1f - changesAnim) * 6f, 0f, 0f);
+        graphics.drawString(font, text, width - MARGIN - font.width(text) + 1, height - FOOTER_BUTTONS + 5, withAlpha(TEXT_MUTED, (int) (0xFF * changesAnim)), false);
+        graphics.pose().popPose();
     }
 
 }

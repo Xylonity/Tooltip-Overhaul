@@ -1,3 +1,7 @@
+# 2.3.0
+- Updated config screen visuals (based off new KnightLib's config template)
+- Added 2 new effects: smoke & undersea
+
 # 2.2.0
 - Overlay textures can now be any size
 - Added optional .png.mcmeta files for overlay textures to set the size of each of their 9 pieces, along with other config entries

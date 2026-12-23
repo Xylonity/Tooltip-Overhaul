@@ -1,228 +1,270 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
-import net.minecraft.client.Minecraft;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigMotion.approach;
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigMotion.ease;
 import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
-import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.dimAccent;
+import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.mixRgb;
 import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.withAlpha;
 
-final class StringListEditor implements ConfigModal {
+/// Edits a comma separated list with one text field per value
+final class StringListEditor extends ConfigPopup {
 
-    private static final int ROW_HEIGHT = 18;
-    private static final int PADDING = 8;
-    private static final int MAX_VISIBLE = 8;
+    private static final int ROW = 20;
+    private static final int ADD = 16;
+    private static final int REMOVE = 14;
+    private static final int VISIBLE_ROWS = 7;
 
-    private final Minecraft client = Minecraft.getInstance();
-    private final Component title;
-    private final List<String> values = new ArrayList<>();
-    private final StyledEditBox addBox;
+    private final List<Row> rows = new ArrayList<>();
     private final Consumer<String> update;
-    private final IconRenderer iconRenderer;
-    private final int screenHeight;
-    private final int accent;
-    private final int x;
-    private final int anchorY;
-    private final int width = 230;
-    private int scroll;
-    private boolean closed;
+    private final ConfigScroll.Scroller scroller = new ConfigScroll.Scroller();
+    private @Nullable Row focused;
+    private float addHoverAnimation;
 
-    StringListEditor(int screenWidth, int screenHeight, int anchorX, int anchorY, int accent, Component title, String initial, IconRenderer iconRenderer, Consumer<String> update) {
-        this.screenHeight = screenHeight;
-        this.anchorY = anchorY;
-        this.accent = accent;
-        this.title = title;
-        this.iconRenderer = iconRenderer;
+    private int listTop;
+    private int listBottom;
+
+    StringListEditor(Anchor anchor, int accent, String initial, Consumer<String> update) {
+        super(anchor, accent);
         this.update = update;
-        this.x = Mth.clamp(anchorX - width - 6, 4, screenWidth - width - 4);
-        for (String part : initial.split(",")) {
-            if (!part.trim().isEmpty()) {
-                values.add(part.trim());
+        for (final String part : initial.split(",")) {
+            if (!part.isBlank()) {
+                addRow(part.trim(), openedAt + Math.min(rows.size(), 8) * 18L);
             }
 
         }
 
-        addBox = new StyledEditBox(client.font, 0, 0, width - PADDING * 2, 16, Component.empty(), accent);
-        addBox.setMaxLength(256);
-        addBox.setFocused(true);
+        if (rows.isEmpty()) {
+            focus(addRow("", openedAt));
+        }
+
     }
 
-    private int visibleRows() {
-        return Math.max(1, Math.min(values.size(), MAX_VISIBLE));
+    private Row addRow(String text, long appearAt) {
+        final StyledEditBox box = new StyledEditBox(font, 0, 0, 100, 16, Component.empty(), accent);
+        box.setMaxLength(256);
+        box.setValue(text);
+        box.setResponder(changed -> sync());
+
+        final Row row = new Row(box, appearAt);
+        rows.add(row);
+
+        return row;
     }
 
-    private int height() {
-        return PADDING + 13 + visibleRows() * ROW_HEIGHT + 6 + 16 + PADDING;
+    private void addAndFocus() {
+        focus(addRow("", Util.getMillis()));
+        scroller.jumpTo(rows.size() * ROW);
     }
 
-    private int top() {
-        final int minimum = ConfigScreenStyle.HEADER_HEIGHT + 4;
-        return Mth.clamp(anchorY - height() / 2, minimum, Math.max(minimum, screenHeight - height() - 4));
+    private void remove(Row row) {
+        final int index = rows.indexOf(row);
+        rows.remove(row);
+        if (row == focused) {
+            focus(rows.isEmpty() ? null : rows.get(Math.max(0, index - 1)));
+        }
+
+        sync();
     }
 
-    private int rowsTop() {
-        return top() + PADDING + 13;
-    }
+    private void focus(@Nullable Row row) {
+        for (final Row other : rows) {
+            other.box.setFocused(other == row);
+        }
 
-    private void clampScroll() {
-        scroll = Mth.clamp(scroll, 0, Math.max(0, values.size() - MAX_VISIBLE));
+        focused = row;
+        final int index = rows.indexOf(row);
+        if (index >= 0) {
+            scroller.reveal(index * ROW, (index + 1) * ROW);
+        }
+
     }
 
     private void sync() {
-        update.accept(String.join(", ", values));
+        update.accept(rows.stream().map(row -> row.box.getValue().trim()).filter(value -> !value.isEmpty()).collect(Collectors.joining(", ")));
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        int y0 = top();
-        final int y1 = y0 + height();
-
-        graphics.pose().pushPose();
-
-        graphics.pose().translate(0, 0, 400);
-        drawCard(graphics, x, y0, x + width, y1, 0xF8101012, withAlpha(dimAccent(accent), 0xFF));
-        graphics.drawString(client.font, title, x + PADDING, y0 + 6, 0xFF888888, false);
-
-        if (values.isEmpty()) {
-            graphics.drawString(client.font, I18n.get("tooltipoverhaul.config.frames.list.empty"), x + PADDING, rowsTop() + (ROW_HEIGHT - client.font.lineHeight) / 2, 0xFF555555, false);
-        }
-
-        clampScroll();
-
-        for (int i = scroll; i < Math.min(values.size(), scroll + MAX_VISIBLE); i++) {
-            int rowY = rowsTop() + (i - scroll) * ROW_HEIGHT;
-            boolean hovered = mouseX >= x + 4 && mouseX < x + width - 4 && mouseY >= rowY && mouseY < rowY + ROW_HEIGHT;
-            if (hovered) {
-                graphics.fill(x + 4, rowY, x + width - 4, rowY + ROW_HEIGHT, 0xFF1B1B1F);
-            }
-
-            String value = values.get(i);
-            boolean known = iconRenderer == null;
-            if (iconRenderer != null) {
-                known = iconRenderer.render(graphics, value, x + PADDING, rowY + 1);
-                if (!known) {
-                    graphics.drawString(client.font, "?", x + PADDING + 5, rowY + 5, 0xFFCC8040, false);
-                }
-
-            }
-            else {
-                graphics.fill(x + PADDING + 6, rowY + 8, x + PADDING + 9, rowY + 11, 0xFF585858);
-            }
-
-            graphics.drawString(client.font, client.font.plainSubstrByWidth(value, width - PADDING * 2 - 32), x + PADDING + 20, rowY + (ROW_HEIGHT - client.font.lineHeight) / 2, known ? 0xFFD0D0D0 : 0xFFCC8040, false);
-            if (hovered) {
-                boolean overDelete = mouseX >= x + width - PADDING - 12 && mouseX < x + width - PADDING;
-                graphics.drawString(client.font, "\u00d7", x + width - PADDING - 8, rowY + (ROW_HEIGHT - client.font.lineHeight) / 2 + 2, overDelete ? 0xFFE06060 : 0xFF915050, false);
-            }
-
-        }
-
-        if (values.size() > MAX_VISIBLE) {
-            final int trackTop = rowsTop();
-            final int trackHeight = MAX_VISIBLE * ROW_HEIGHT;
-            ConfigScroll.render(graphics, x + width, ConfigScroll.fromContent(trackTop, trackTop + trackHeight, values.size() * ROW_HEIGHT, scroll * ROW_HEIGHT), accent, mouseX, mouseY, false);
-        }
-
-        addBox.setX(x + PADDING);
-        addBox.setY(y1 - PADDING - 16);
-        addBox.render(graphics, mouseX, mouseY, partialTick);
-        if (addBox.getValue().isEmpty()) {
-            graphics.drawString(client.font, I18n.get("tooltipoverhaul.config.frames.list.add_hint"), x + PADDING + 11, y1 - PADDING - 12, 0xFF4A4A52, false);
-        }
-
-        graphics.pose().popPose();
+    protected int desiredWidth() {
+        return 200;
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        final int y0 = top();
-        if (mouseX < x || mouseX >= x + width || mouseY < y0 || mouseY >= y0 + height()) {
-            closed = true;
-            return true;
+    protected int desiredHeight() {
+        return PADDING * 2 + Math.min(rows.size(), VISIBLE_ROWS) * ROW + ADD + 1;
+    }
+
+    @Override
+    protected void renderContent(GuiGraphics graphics, int mouseX, int mouseY, int top, int bottom) {
+        listTop = top + PADDING;
+        listBottom = bottom - PADDING - ADD - 1;
+        scroller.layout(listTop, listBottom, x + width + 2, rows.size() * ROW);
+
+        final int left = x + PADDING;
+        final int right = x + width - PADDING - (scroller.scrollable() ? 5 : 0);
+        final long now = Util.getMillis();
+
+        ConfigMotion.enableScissor(graphics, x + 1, listTop, x + width - 1, listBottom);
+
+        for (int i = 0; i < rows.size(); i++) {
+            final Row row = rows.get(i);
+            final int y = listTop + i * ROW - scroller.offset();
+            row.box.setX(left);
+            row.box.setY(y + 2);
+            row.box.setWidth(right - REMOVE - 4 - left);
+            if (y + ROW < listTop || y > listBottom) {
+                continue;
+            }
+
+            // New values slide in from the left
+            graphics.pose().pushPose();
+            graphics.pose().translate((1f - ease((now - row.appearAt) / 200f)) * -6f, 0f, 0f);
+            row.box.render(graphics, mouseX, mouseY, 0f);
+
+            final int removeX = right - REMOVE;
+            final int removeY = y + (ROW - REMOVE) / 2;
+            row.removeHover = approach(row.removeHover, overRemove(row, mouseX, mouseY) ? 1f : 0f, 18f);
+            frame(graphics, removeX, removeY, right, removeY + REMOVE, opaque(mixRgb(FIELD, mixRgb(FIELD, ERROR, 0.35f), row.removeHover)), opaque(mixRgb(FIELD_BORDER, ERROR, row.removeHover * 0.8f)), 1);
+            PixelIcon.CLEAR.draw(graphics, removeX + (REMOVE - PixelIcon.CLEAR.width) / 2, removeY + (REMOVE - PixelIcon.CLEAR.height) / 2, opaque(mixRgb(0x8A8A92, 0xFFFFFF, row.removeHover)));
+            graphics.pose().popPose();
         }
 
-        if (button != 0) {
-            return true;
+        scroller.render(graphics, x + 1, right, mouseX, mouseY);
+        graphics.disableScissor();
+
+        renderAdd(graphics, left, listBottom + 1, mouseX, mouseY);
+    }
+
+    private void renderAdd(GuiGraphics graphics, int left, int top, int mouseX, int mouseY) {
+        final int right = x + width - PADDING;
+        final boolean hovered = isInside(mouseX, mouseY) && mouseY >= top;
+        addHoverAnimation = approach(addHoverAnimation, hovered ? 1f : 0f, 18f);
+        rounded(graphics, left, top, right, top + ADD, withAlpha(0xFFFFFF, (int) (0x0C * addHoverAnimation)), 1);
+
+        PixelIcon.PLUS.draw(graphics, left + 5, top + (ADD - PixelIcon.PLUS.height) / 2, opaque(mixRgb(accent, 0xFFFFFF, addHoverAnimation * 0.4f)));
+        graphics.drawString(font, I18n.get("tooltipoverhaul.config.add"), left + 10 + PixelIcon.PLUS.width, top + (ADD - font.lineHeight) / 2 + 1, opaque(mixRgb(TEXT_DIM, 0xFFFFFF, addHoverAnimation)), false);
+    }
+
+    private boolean overRemove(Row row, double mouseX, double mouseY) {
+        final int removeX = row.box.getX() + row.box.getWidth() + 4;
+        final int removeY = row.box.getY() + 1;
+        return mouseX >= removeX && mouseX < removeX + REMOVE && mouseY >= removeY && mouseY < removeY + REMOVE && mouseY >= listTop && mouseY < listBottom;
+    }
+
+    @Override
+    protected void contentClicked(double mouseX, double mouseY, int button) {
+        if (button != 0 || scroller.mouseClicked(mouseX, mouseY)) {
+            return;
         }
 
-        for (int i = scroll; i < Math.min(values.size(), scroll + MAX_VISIBLE); i++) {
-            final int rowY = rowsTop() + (i - scroll) * ROW_HEIGHT;
-            if (mouseX >= x + width - PADDING - 12 && mouseX < x + width - PADDING && mouseY >= rowY && mouseY < rowY + ROW_HEIGHT) {
-                values.remove(i);
-                clampScroll();
-                sync();
+        if (mouseY > listBottom) {
+            playClickSound();
+            addAndFocus();
+            return;
+        }
+
+        for (final Row row : rows) {
+            if (overRemove(row, mouseX, mouseY)) {
                 playClickSound();
-                return true;
+                remove(row);
+                return;
+            }
+
+            if (row.box.isMouseOver(mouseX, mouseY)) {
+                focus(row);
+                row.box.mouseClicked(mouseX, mouseY, button);
+                return;
             }
 
         }
 
-        addBox.mouseClicked(mouseX, mouseY, button);
-        addBox.setFocused(true);
+    }
 
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+        return scroller.mouseDragged(mouseY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        scroller.mouseReleased();
         return true;
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        scroll -= (int) Math.signum(delta);
-        clampScroll();
+        scroller.scrollBy(-delta * ROW);
         return true;
     }
 
     @Override
-    public boolean keyPressed(int key, int scanCode, int modifiers) {
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
-            closed = true;
-            return true;
-        }
-
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-            final String value = addBox.getValue().trim();
-            if (value.isEmpty()) {
-                closed = true;
-            }
-            else {
-                values.add(value);
-                addBox.setValue("");
-                scroll = Math.max(0, values.size() - MAX_VISIBLE);
-                sync();
-                playClickSound();
+    protected void contentKeyPressed(int key, int scanCode, int modifiers) {
+        final boolean enter = key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER;
+        if (focused == null) {
+            if (enter) {
+                addAndFocus();
             }
 
-            return true;
+            return;
         }
 
-        return addBox.keyPressed(key, scanCode, modifiers);
+        final int index = rows.indexOf(focused);
+        if ((enter || key == GLFW.GLFW_KEY_DOWN) && index < rows.size() - 1) {
+            focus(rows.get(index + 1));
+        }
+        else if (enter && focused.box.getValue().isBlank()) {
+            close();
+        }
+        else if (enter) {
+            addAndFocus();
+        }
+        else if (key == GLFW.GLFW_KEY_UP && index > 0) {
+            focus(rows.get(index - 1));
+        }
+        else if (key == GLFW.GLFW_KEY_BACKSPACE && focused.box.getValue().isEmpty()) {
+            remove(focused);
+        }
+        else {
+            focused.box.keyPressed(key, scanCode, modifiers);
+        }
+
     }
 
     @Override
     public boolean charTyped(char character, int modifiers) {
-        addBox.charTyped(character, modifiers);
-        return true;
+        return focused != null && focused.box.charTyped(character, modifiers);
     }
 
     @Override
     public void tick() {
-        addBox.tick();
+        for (final Row row : rows) {
+            row.box.tick();
+        }
+
     }
 
-    @Override
-    public boolean closed() {
-        return closed;
-    }
+    private static final class Row {
 
-    @FunctionalInterface
-    interface IconRenderer {
-        boolean render(GuiGraphics graphics, String value, int x, int y);
+        final StyledEditBox box;
+        final long appearAt;
+        float removeHover;
+
+        Row(StyledEditBox box, long appearAt) {
+            this.box = box;
+            this.appearAt = appearAt;
+        }
+
     }
 
 }

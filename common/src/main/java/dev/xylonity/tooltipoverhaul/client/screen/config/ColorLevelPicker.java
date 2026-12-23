@@ -1,39 +1,27 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.drawCard;
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
 import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.*;
 
 /**
  * HSV color picker shared by the config screens
  */
-final class ColorLevelPicker implements ConfigModal {
-
-    interface Commit {
-
-        void accept(int argb);
-    }
+final class ColorLevelPicker extends ConfigPopup {
 
     private static final int SV_WIDTH = 134;
     private static final int SV_HEIGHT = 84;
     private static final int BAR_HEIGHT = 10;
-    private static final int PADDING = 8;
+    private static final int INSET = 8;
 
     private final Commit commit;
-    private final int accent;
 
     private final boolean alwaysAlphaHex;
     private final boolean alphaEnabled;
-
-    private final int x;
-    private final int y;
-    private final int width;
-    private final int height;
 
     private float hue;
     private float saturation;
@@ -42,24 +30,19 @@ final class ColorLevelPicker implements ConfigModal {
 
     private final StyledEditBox hexBox;
     private boolean syncingHex = false;
-    private boolean closed;
 
     // 0 none, 1 sv square, 2 hue bar, 3 alpha bar
     private int dragZone = 0;
 
-    ColorLevelPicker(int anchorX, int anchorY, int minY, int screenWidth, int screenHeight, int accent, int initialArgb, boolean alwaysAlphaHex, Commit commit) {
-        this(anchorX, anchorY, minY, screenWidth, screenHeight, accent, initialArgb, alwaysAlphaHex, true, commit);
+    ColorLevelPicker(Anchor anchor, int accent, int initialArgb, boolean alwaysAlphaHex, Commit commit) {
+        this(anchor, accent, initialArgb, alwaysAlphaHex, true, commit);
     }
 
-    ColorLevelPicker(int anchorX, int anchorY, int minY, int screenWidth, int screenHeight, int accent, int initialArgb, boolean alwaysAlphaHex, boolean alphaEnabled, Commit commit) {
+    ColorLevelPicker(Anchor anchor, int accent, int initialArgb, boolean alwaysAlphaHex, boolean alphaEnabled, Commit commit) {
+        super(anchor, accent);
         this.commit = commit;
         this.alphaEnabled = alphaEnabled;
-        this.accent = accent;
         this.alwaysAlphaHex = alwaysAlphaHex;
-        this.width = PADDING * 2 + SV_WIDTH;
-        this.height = PADDING + SV_HEIGHT + 6 + BAR_HEIGHT + (alphaEnabled ? 6 + BAR_HEIGHT : 0) + 8 + 16 + PADDING;
-        this.x = Mth.clamp(anchorX - width - 6, 4, Math.max(4, screenWidth - width - 4));
-        this.y = Mth.clamp(anchorY - height / 2, minY, Math.max(minY, screenHeight - height - 4));
 
         final float[] hsv = rgbToHsv(initialArgb & 0x00FFFFFF);
         this.hue = hsv[0];
@@ -67,18 +50,28 @@ final class ColorLevelPicker implements ConfigModal {
         this.value = hsv[2];
         this.alpha = alphaEnabled ? initialArgb >>> 24 : 255;
 
-        this.hexBox = new StyledEditBox(Minecraft.getInstance().font, x + PADDING, y + height - PADDING - 16, SV_WIDTH - 24, 16, Component.empty(), accent);
+        this.hexBox = new StyledEditBox(font, 0, 0, SV_WIDTH - 20, 16, Component.empty(), accent);
         this.hexBox.setMaxLength(alphaEnabled ? 9 : 7);
         this.hexBox.setValue(currentHex());
         this.hexBox.setResponder(this::onHexTyped);
     }
 
+    @Override
+    protected int desiredWidth() {
+        return INSET * 2 + SV_WIDTH;
+    }
+
+    @Override
+    protected int desiredHeight() {
+        return INSET + SV_HEIGHT + 6 + BAR_HEIGHT + (alphaEnabled ? 6 + BAR_HEIGHT : 0) + 8 + 16 + INSET;
+    }
+
     private int svX() {
-        return x + PADDING;
+        return x + (width - SV_WIDTH) / 2;
     }
 
     private int svY() {
-        return y + PADDING;
+        return top() + INSET;
     }
 
     private int hueY() {
@@ -142,18 +135,14 @@ final class ColorLevelPicker implements ConfigModal {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.pose().pushPose();
-
-        graphics.pose().translate(0, 0, 400);
-
-        drawCard(graphics, x, y, x + width, y + height, 0xF8101012, withAlpha(dimAccent(accent), 0xFF));
-
+    protected void renderContent(GuiGraphics graphics, int mouseX, int mouseY, int top, int bottom) {
         // Color level square
         for (int i = 0; i < SV_WIDTH; i++) {
-            final int top = 0xFF000000 | hsvToRgb(hue, (float) i / (SV_WIDTH - 1), 1f);
-            graphics.fillGradient(svX() + i, svY(), svX() + i + 1, svY() + SV_HEIGHT, top, 0xFF000000);
+            final int brightest = 0xFF000000 | hsvToRgb(hue, (float) i / (SV_WIDTH - 1), 1f);
+            graphics.fillGradient(svX() + i, svY(), svX() + i + 1, svY() + SV_HEIGHT, brightest, 0xFF000000);
         }
+
+        outline(graphics, svX() - 1, svY() - 1, svX() + SV_WIDTH + 1, svY() + SV_HEIGHT + 1, opaque(INPUT_BORDER));
 
         final int svCursorX = svX() + (int) (saturation * (SV_WIDTH - 1));
         final int svCursorY = svY() + (int) ((1f - value) * (SV_HEIGHT - 1));
@@ -174,36 +163,27 @@ final class ColorLevelPicker implements ConfigModal {
         if (alphaEnabled) {
             for (int i = 0; i < SV_WIDTH; i++) {
                 final float ratio = (float) i / (SV_WIDTH - 1);
-                graphics.fill(svX() + i, alphaY(), svX() + i + 1, alphaY() + BAR_HEIGHT, 0xFF000000 | mixRgb(0x232327, rgb, ratio));
+                graphics.fill(svX() + i, alphaY(), svX() + i + 1, alphaY() + BAR_HEIGHT, 0xFF000000 | mixRgb(FIELD, rgb, ratio));
             }
 
             final int alphaCursorX = svX() + (int) (alpha / 255f * (SV_WIDTH - 1));
             graphics.fill(alphaCursorX - 1, alphaY() - 1, alphaCursorX + 2, alphaY() + BAR_HEIGHT + 1, 0xFFFFFFFF);
-            graphics.fill(alphaCursorX, alphaY(), alphaCursorX + 1, alphaY() + BAR_HEIGHT, 0xFF17171A);
+            graphics.fill(alphaCursorX, alphaY(), alphaCursorX + 1, alphaY() + BAR_HEIGHT, opaque(SURFACE));
         }
 
+        final int footerY = bottom - INSET - 16;
+        hexBox.setX(svX());
+        hexBox.setY(footerY);
         hexBox.render(graphics, mouseX, mouseY, 0);
 
-        final int swatchX = x + width - PADDING - 16;
-        final int swatchY = y + height - PADDING - 16;
-        graphics.fill(swatchX, swatchY, swatchX + 16, swatchY + 16, 0xFF2E2E32);
-        graphics.fill(swatchX + 1, swatchY + 1, swatchX + 15, swatchY + 15, 0xFF000000 | mixRgb(0x151517, rgb, alpha / 255f));
-
-        graphics.pose().popPose();
+        final int swatchX = svX() + SV_WIDTH - 16;
+        frame(graphics, swatchX, footerY, swatchX + 16, footerY + 16, opaque(mixRgb(ROW, rgb, alpha / 255f)), opaque(FIELD_BORDER_HOVER), 1);
     }
 
-    /**
-     * Clicking outside marks the picker for dismissal by its host
-     */
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (mouseX < x || mouseX >= x + width || mouseY < y || mouseY >= y + height) {
-            closed = true;
-            return true;
-        }
-
+    protected void contentClicked(double mouseX, double mouseY, int button) {
         if (button != 0) {
-            return true;
+            return;
         }
 
         if (mouseY >= svY() && mouseY < svY() + SV_HEIGHT && mouseX >= svX() && mouseX < svX() + SV_WIDTH) {
@@ -219,12 +199,10 @@ final class ColorLevelPicker implements ConfigModal {
         if (dragZone != 0) {
             hexBox.setFocused(false);
             update(mouseX, mouseY);
-            return true;
+            return;
         }
 
         hexBox.setFocused(hexBox.mouseClicked(mouseX, mouseY, button));
-
-        return true;
     }
 
     @Override
@@ -266,18 +244,14 @@ final class ColorLevelPicker implements ConfigModal {
     }
 
     @Override
-    public boolean keyPressed(int key, int scancode, int modifiers) {
-        if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-            closed = true;
-            return true;
+    protected void contentKeyPressed(int key, int scanCode, int modifiers) {
+        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            close();
+        }
+        else if (hexBox.isFocused()) {
+            hexBox.keyPressed(key, scanCode, modifiers);
         }
 
-        if (hexBox.isFocused()) {
-            hexBox.keyPressed(key, scancode, modifiers);
-            return true;
-        }
-
-        return false;
     }
 
     @Override
@@ -294,9 +268,8 @@ final class ColorLevelPicker implements ConfigModal {
         hexBox.tick();
     }
 
-    @Override
-    public boolean closed() {
-        return closed;
+    interface Commit {
+        void accept(int argb);
     }
 
 }

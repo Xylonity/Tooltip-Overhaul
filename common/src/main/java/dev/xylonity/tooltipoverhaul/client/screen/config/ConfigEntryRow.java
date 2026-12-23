@@ -1,5 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
+import dev.xylonity.tooltipoverhaul.client.screen.config.ConfigTooltipRenderer.Line;
 import dev.xylonity.tooltipoverhaul.config.TooltipsConfig;
 import dev.xylonity.tooltipoverhaul.config.parser.ConfigColorParser;
 import dev.xylonity.tooltipoverhaul.config.wrapper.ConfigEntry;
@@ -13,16 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.buttonBorder;
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.entryTranslationKey;
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.playClickSound;
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.prettify;
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.translatedOrFallback;
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.drawCard;
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.drawColorSwatch;
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
 import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.colorEntries;
-import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.dimAccent;
-import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.withAlpha;
 
 final class ConfigEntryRow extends ConfigFormEntry {
 
@@ -36,21 +29,24 @@ final class ConfigEntryRow extends ConfigFormEntry {
 
     boolean swatchHovered;
 
-    private int resetX = Integer.MIN_VALUE;
+    float layoutY = Float.NaN;
+    long appearAt;
 
     private final ConfigFieldBinding binding;
-    private List<Component> cachedTooltip;
+    private final int preferredWidth;
+    private List<Line> cachedTooltip;
 
-    ConfigEntryRow(Field field, ConfigEntry meta, Object snapshotValue, int accent, ConfigModalHost modals, int screenWidth, int screenHeight, Runnable beforeSubEditor) {
-        this(field, meta, accent, new ConfigFieldBinding(field, meta, snapshotValue, accent, modals, screenWidth, screenHeight, beforeSubEditor));
+    ConfigEntryRow(Field field, ConfigEntry meta, Object snapshotValue, int accent, ConfigModalHost modals, Runnable beforeSubEditor) {
+        this(field, meta, accent, new ConfigFieldBinding(field, meta, snapshotValue, accent, modals, beforeSubEditor));
     }
 
     private ConfigEntryRow(Field field, ConfigEntry meta, int accent, ConfigFieldBinding binding) {
-        super(label(field), description(field, meta), binding.widget(), field.getName(), accent, 30);
+        super(label(field), description(field, meta), binding.widget(), field.getName(), accent);
         this.field = field;
         this.meta = meta;
         this.binding = binding;
         this.defaultValue = binding.defaultValue();
+        this.preferredWidth = binding.widget().getWidth();
         final String fallback = prettify(field.getName());
         this.searchIndex = (field.getName() + " " + fallback + " " + label.getString() + " " + meta.category() + " " + ConfigScreenStyle.categoryLabel(meta.category()) + " "
                 + meta.comment() + " " + description).toLowerCase(Locale.ROOT).replace('_', ' ');
@@ -94,34 +90,34 @@ final class ConfigEntryRow extends ConfigFormEntry {
         return meta.requiresRestart();
     }
 
-    List<Component> tooltipLines() {
+    List<Line> tooltipLines() {
         if (cachedTooltip != null) {
             return cachedTooltip;
         }
 
-        final List<Component> lines = new ArrayList<>();
+        final List<Line> lines = new ArrayList<>();
         final String note = translatedOrFallback(entryTranslationKey(field) + ".note", meta.note().trim());
         if (!note.isEmpty()) {
-            lines.add(Component.literal(note));
+            lines.add(Line.of(Component.literal(note)));
         }
 
         if (defaultValue != null) {
-            lines.add(Component.translatable("tooltipoverhaul.config.tooltip.default", formatValue(defaultValue)).withStyle(style -> style.withColor(0x7A7A7A)));
+            lines.add(Line.of(Component.translatable("tooltipoverhaul.config.tooltip.default", formatValue(defaultValue)), TEXT_DIM));
         }
 
         if (Double.isFinite(meta.min()) && Double.isFinite(meta.max())) {
             final boolean integral = field.getType() == int.class || field.getType() == long.class;
             final String minimum = integral ? String.valueOf((long) meta.min()) : trimDouble(meta.min());
             final String maximum = integral ? String.valueOf((long) meta.max()) : trimDouble(meta.max());
-            lines.add(Component.translatable("tooltipoverhaul.config.tooltip.range", minimum, maximum).withStyle(style -> style.withColor(0x7A7A7A)));
+            lines.add(Line.of(Component.translatable("tooltipoverhaul.config.tooltip.range", minimum, maximum), TEXT_DIM));
         }
 
         if (widget instanceof ConfigSlider) {
-            lines.add(Component.translatable("tooltipoverhaul.config.tooltip.slider_hint").withStyle(style -> style.withColor(0x5A5A5A)));
+            lines.add(Line.of(Component.translatable("tooltipoverhaul.config.tooltip.slider_hint"), TEXT_MUTED));
         }
 
         if (meta.requiresRestart()) {
-            lines.add(Component.translatable("tooltipoverhaul.config.tooltip.requires_restart").withStyle(style -> style.withColor(0xFF8844)));
+            lines.add(new Line(Component.translatable("tooltipoverhaul.config.tooltip.requires_restart").withStyle(style -> style.withColor(WARNING)), ConfigIconButton.Icon.RESTART, WARNING));
         }
 
         cachedTooltip = lines;
@@ -130,6 +126,10 @@ final class ConfigEntryRow extends ConfigFormEntry {
     }
 
     private static String formatValue(Object value) {
+        if (value instanceof String text && text.isEmpty()) {
+            return I18n.get("tooltipoverhaul.config.empty_value");
+        }
+
         if (value instanceof Double number) {
             return trimDouble(number);
         }
@@ -153,17 +153,50 @@ final class ConfigEntryRow extends ConfigFormEntry {
         binding.writeToField();
     }
 
-    void resetToDefault() {
-        binding.resetToDefault();
+    @Override
+    protected boolean canReset() {
+        return binding.canReset();
     }
 
     @Override
-    protected void renderAccessories(GuiGraphics graphics, int mouseX, int mouseY, int widgetX, int widgetY, int alpha, float textFade, float entrance, float hover) {
+    protected void reset() {
+        binding.resetToDefault();
+    }
+
+    boolean resetToDefault() {
+        final boolean changed = canReset();
+        reset();
+        return changed;
+    }
+
+    boolean isEditing() {
+        return widget instanceof EditBox box && box.isFocused() || widget instanceof ConfigSlider slider && slider.isEditing();
+    }
+
+    @Override
+    protected void prepareWidgetWidth(int rowWidth) {
+        if (widget instanceof StyledEditBox) {
+            fitWidget(Math.min(preferredWidth + accessoryWidth(), rowWidth / 2));
+        }
+
+    }
+
+    @Override
+    protected int accessoryWidth() {
+        if (!(widget instanceof EditBox editBox)) {
+            return 0;
+        }
+
+        return isFrameOverlay() ? 22 : meta.color() ? colorEntries(editBox.getValue()).size() * 14 + 2 : 0;
+    }
+
+    @Override
+    protected int renderAccessories(GuiGraphics graphics, int mouseX, int mouseY, int widgetX, int widgetY) {
         swatchHits.clear();
 
         swatchHovered = false;
         int leftmost = widgetX;
-        if (meta.color() && widget instanceof EditBox editBox && textFade > 0.5f && alpha >= 0x10) {
+        if (meta.color() && widget instanceof EditBox editBox) {
             int swatchX = widgetX - 16;
             final int swatchY = currentY + (height - 12) / 2;
             final List<String> parts = colorEntries(editBox.getValue());
@@ -175,7 +208,7 @@ final class ConfigEntryRow extends ConfigFormEntry {
 
                 final boolean hovered = mouseX >= swatchX && mouseX < swatchX + 12 && mouseY >= swatchY && mouseY < swatchY + 12;
                 swatchHovered |= hovered;
-                drawColorSwatch(graphics, swatchX, swatchY, 12, ConfigColorParser.parseColor(part), accent, hovered, alpha);
+                drawColorSwatch(graphics, swatchX, swatchY, 12, ConfigColorParser.parseColor(part), hovered);
 
                 swatchHits.add(new int[]{swatchX, swatchY, partIndex, 12});
 
@@ -185,41 +218,15 @@ final class ConfigEntryRow extends ConfigFormEntry {
 
         }
 
-        if (isFrameOverlay() && widget instanceof EditBox && textFade > 0.5f && alpha >= 0x10) {
+        if (isFrameOverlay() && widget instanceof EditBox) {
             final int catalogX = widgetX - 22;
             final boolean hovered = mouseX >= catalogX && mouseX < catalogX + 18 && mouseY >= widgetY && mouseY < widgetY + 18;
-            drawCard(graphics, catalogX, widgetY, catalogX + 18, widgetY + 18, withAlpha(hovered ? 0x26262A : 0x1A1A1C, alpha), withAlpha(buttonBorder(accent, hovered ? 1f : 0f), alpha));
-            ConfigIconButton.drawIcon(graphics, ConfigIconButton.Icon.MENU, catalogX + (18 - ConfigIconButton.Icon.MENU.width) / 2, widgetY + (18 - ConfigIconButton.Icon.MENU.height) / 2, withAlpha(hovered ? accent : 0x808080, alpha));
+            ConfigIconButton.drawFace(graphics, ConfigIconButton.Icon.MENU, catalogX, widgetY, 18, 18, hovered ? 1f : 0f, 0xFF);
             swatchHits.add(new int[]{catalogX, widgetY, CATALOG_HIT, 18});
             leftmost = catalogX;
         }
 
-        resetX = leftmost - (leftmost == widgetX ? 24 : 22);
-        if (hover <= 0.3f || defaultValue == null) {
-            return;
-        }
-
-        final int resetY = currentY + (height - 18) / 2;
-        final boolean resetHovered = mouseX >= resetX && mouseX < resetX + 18 && mouseY >= resetY && mouseY < resetY + 18;
-        final int resetAlpha = (int) (0xFF * (hover - 0.3f) / 0.7f);
-        drawCard(graphics, resetX, resetY, resetX + 18, resetY + 18, withAlpha(resetHovered ? 0x202024 : 0x1A1A1C, resetAlpha), withAlpha(resetHovered ? dimAccent(accent) : 0x2E2E32, resetAlpha));
-        ConfigIconButton.drawIcon(graphics, ConfigIconButton.Icon.REPEAT, resetX + (18 - ConfigIconButton.Icon.REPEAT.width) / 2,
-                resetY + (18 - ConfigIconButton.Icon.REPEAT.height) / 2, resetHovered ? withAlpha(accent & 0x00FFFFFF, resetAlpha) : withAlpha(0x8A8A8A, resetAlpha));
-    }
-
-    boolean clickedReset(double mouseX, double mouseY, int button, int rowLeft, int rowTop, int rowWidth) {
-        if (button != 0 || hoverAnim <= 0.3f || defaultValue == null || widget == null) {
-            return false;
-        }
-
-        final int resetY = rowTop + (height - 18) / 2;
-        if (resetX != Integer.MIN_VALUE && mouseX >= resetX && mouseX < resetX + 18 && mouseY >= resetY && mouseY < resetY + 18) {
-            resetToDefault();
-            playClickSound();
-            return true;
-        }
-
-        return false;
+        return leftmost;
     }
 
 }

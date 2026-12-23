@@ -35,5 +35,29 @@ interface ConfigModal {
         ;;
     }
 
+    ///Called right after it takes the screen
+    default void opened() {
+        ;;
+    }
+
+    default void setProgress(float progress) {
+        ;;
+    }
+
+    ///Pixels it climbs while it comes in
+    default float rise() {
+        return 6f;
+    }
+
+    ///Color the host covers the rest of the screen with
+    default int backdrop() {
+        return 0;
+    }
+
+    ///Called once it's gone from the screen
+    default void removed() {
+        ;;
+    }
+
     boolean closed();
 }

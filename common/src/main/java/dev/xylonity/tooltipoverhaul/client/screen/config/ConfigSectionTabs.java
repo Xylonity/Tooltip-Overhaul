@@ -1,6 +1,5 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
-import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -10,10 +9,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.buttonBorder;
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.drawCard;
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigMotion.approach;
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
 import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.mixRgb;
-import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.rgb;
 import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.withAlpha;
 
 /**
@@ -23,7 +21,7 @@ final class ConfigSectionTabs {
 
     private static final int CHIP_HEIGHT = 14;
     private static final int CHIP_PADDING = 6;
-    private static final int GAP = 3;
+    private static final int GAP = 1;
 
     private final int accent;
     private final List<Tab> tabs = new ArrayList<>();
@@ -36,26 +34,19 @@ final class ConfigSectionTabs {
     }
 
     void setTabs(List<Tab> updated) {
-        final List<Float> hovers = new ArrayList<>();
         for (Tab tab : updated) {
-            float hover = 0f;
             for (Tab previous : tabs) {
                 if (Objects.equals(previous.key, tab.key)) {
-                    hover = previous.hover;
+                    tab.hover = previous.hover;
+                    tab.select = previous.select;
                 }
 
             }
 
-            hovers.add(hover);
         }
 
         tabs.clear();
-
-        for (int i = 0; i < updated.size(); i++) {
-            final Tab tab = updated.get(i);
-            tab.hover = hovers.get(i);
-            tabs.add(tab);
-        }
+        tabs.addAll(updated);
 
         if (selected != null && tabs.stream().noneMatch(tab -> selected.equals(tab.key))) {
             selected = null;
@@ -134,27 +125,17 @@ final class ConfigSectionTabs {
         }
 
         final Font font = Minecraft.getInstance().font;
-        final int[] channels = rgb(accent);
         for (final Tab tab : tabs) {
             final boolean active = Objects.equals(tab.key, selected);
             final boolean hovered = tab.contains(mouseX, mouseY);
-            tab.hover = hovered ? Math.min(1f, tab.hover + 0.15f) : Math.max(0f, tab.hover - 0.1f);
+            tab.hover = approach(tab.hover, hovered ? 1f : 0f, hovered ? 18f : 8f);
+            tab.select = Float.isNaN(tab.select) ? (active ? 1f : 0f) : approach(tab.select, active ? 1f : 0f, 12f);
 
-            final int chipAlpha = alpha;
-            final int x1 = tab.x + tab.width;
-            final int y1 = tab.y + CHIP_HEIGHT;
-            if (active) {
-                final float boost = 0.32f + tab.hover * 0.18f;
-                final int background = (chipAlpha << 24) | ((int) (channels[0] * boost) << 16) | ((int) (channels[1] * boost) << 8) | (int) (channels[2] * boost);
-                drawCard(graphics, tab.x, tab.y, x1, y1, background, withAlpha(accent, chipAlpha));
-            }
-            else {
-                final float eased = AnimationUtils.smoothstep(0f, 1f, tab.hover);
-                drawCard(graphics, tab.x, tab.y, x1, y1, (chipAlpha << 24) | mixRgb(0x161618, 0x1E1E22, eased), withAlpha(buttonBorder(accent, tab.hover), chipAlpha));
-            }
+            rounded(graphics, tab.x, tab.y, tab.x + tab.width, tab.y + CHIP_HEIGHT, withAlpha(0xFFFFFF, (int) (0x09 * tab.hover * (1f - tab.select) * alpha / 255f)), 1);
+            rounded(graphics, tab.x, tab.y, tab.x + tab.width, tab.y + CHIP_HEIGHT, withAlpha(mixRgb(SURFACE, accent, 0.2f), (int) (alpha * tab.select)), 1);
 
-            final int textColor = active ? 0xFFFFFF : mixRgb(0x8A8A8A, 0xD0D0D0, tab.hover);
-            graphics.drawString(font, tab.label, tab.x + CHIP_PADDING, tab.y + (CHIP_HEIGHT - font.lineHeight) / 2 + 1, withAlpha(textColor, chipAlpha), false);
+            final int textColor = mixRgb(mixRgb(TEXT_DIM, TEXT_SOFT, tab.hover), TEXT, tab.select);
+            graphics.drawString(font, tab.label, tab.x + CHIP_PADDING, tab.y + (CHIP_HEIGHT - font.lineHeight) / 2 + 1, withAlpha(textColor, alpha), false);
         }
 
     }
@@ -183,6 +164,7 @@ final class ConfigSectionTabs {
         int y;
         int width;
         float hover;
+        float select = Float.NaN;
 
         Tab(@Nullable String key, String label) {
             this.key = key;

@@ -1,18 +1,19 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.categoryLabel;
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
 import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.withAlpha;
 
 /**
@@ -27,30 +28,22 @@ final class ConfigCategorySidebar extends ConfigNavigationList<ConfigCategorySid
     }
 
     private ConfigCategorySidebar(int x, int y, int width, int height, int accent, List<Item> categories, Consumer<String> onSelect) {
-        super(x, y, width, height,
-                Component.literal(I18n.get("tooltipoverhaul.config.categories").toUpperCase(Locale.ROOT)),
-                accent, categories, new Adapter<>() {
+        super(x, y, width, height, Component.empty(), accent, categories, new Adapter<>() {
                     @Override
                     public Component label(Item item, int index) {
                         return Component.literal(item.label());
                     }
 
                     @Override
-                    public int rowHeight(Item item, int index, int contentWidth) {
-                        return 22;
-                    }
-
-                    @Override
                     public int trailingWidth(Item item, int index) {
-                        return Minecraft.getInstance().font.width(Integer.toString(item.count())) + 4;
+                        return Minecraft.getInstance().font.width(Integer.toString(item.count()));
                     }
 
                     @Override
                     public void renderTrailing(GuiGraphics graphics, Item item, int index, int right, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
+                        final Font font = Minecraft.getInstance().font;
                         final String count = Integer.toString(item.count());
-                        final int color = selected ? accent & 0x00FFFFFF : 0x505050;
-                        graphics.drawString(Minecraft.getInstance().font, count, right - Minecraft.getInstance().font.width(count),
-                                y + (rowHeight - 2 - Minecraft.getInstance().font.lineHeight) / 2 + 1, withAlpha(color, alpha), false);
+                        graphics.drawString(font, count, right - font.width(count), y + (rowHeight - font.lineHeight) / 2 + 1, withAlpha(selected ? TEXT_SOFT : TEXT_FAINT, alpha), false);
                     }
 
                 }, index -> onSelect.accept(categories.get(index).key()));
@@ -58,6 +51,15 @@ final class ConfigCategorySidebar extends ConfigNavigationList<ConfigCategorySid
         this.categories = categories;
 
         setSelectedIndex(0);
+    }
+
+    /**
+     * As wide as the longest category
+     */
+    static int preferredWidth(Map<String, Integer> categoryCounts, int total, int limit) {
+        final Font font = Minecraft.getInstance().font;
+        final int widest = buildItems(categoryCounts, total).stream().mapToInt(item -> font.width(item.label()) + font.width(Integer.toString(item.count()))).max().orElse(0);
+        return Mth.clamp(widest + TEXT_INSET * 2 + 12, 80, Math.max(80, limit));
     }
 
     void setSelectedKey(String key) {

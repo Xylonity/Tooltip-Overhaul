@@ -1,26 +1,29 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
-import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
-import dev.xylonity.tooltipoverhaul.client.util.ColorUtils;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.drawRoundedCard;
-import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.*;
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigMotion.approach;
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
+import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.mixRgb;
 
 final class ToggleButton extends AbstractWidget {
 
+    private static final int KNOB_WIDTH = 10;
+    private static final int PADDING = 3;
+
     private boolean toggled;
-    private float animation;
+    private float hoverAnimation;
+    private final ConfigMotion.Spring knob = new ConfigMotion.Spring();
     private final int accent;
 
-    ToggleButton(int x, int y, int width, int height, boolean initial, int accent) {
-        super(x, y, width, height, Component.empty());
+    ToggleButton(boolean initial, int accent) {
+        super(0, 0, 30, 16, Component.empty());
         toggled = initial;
-        animation = initial ? 1f : 0f;
+        knob.snap(initial ? 1f : 0f);
         this.accent = accent;
     }
 
@@ -30,7 +33,6 @@ final class ToggleButton extends AbstractWidget {
 
     void setToggled(boolean toggled) {
         this.toggled = toggled;
-        animation = toggled ? 1f : 0f;
     }
 
     @Override
@@ -40,50 +42,33 @@ final class ToggleButton extends AbstractWidget {
 
     @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        animation = toggled ? Math.min(1f, animation + 0.2f) : Math.max(0f, animation - 0.2f);
-        final float eased = AnimationUtils.smoothstep(0f, 1f, animation);
+        hoverAnimation = approach(hoverAnimation, isHovered() ? 1f : 0f, isHovered() ? 16f : 8f);
+
+        final float position = knob.update(toggled ? 1f : 0f, 260f, 0.55f);
+        final float on = Mth.clamp(position, 0f, 1f);
         final int x0 = getX();
         final int y0 = getY();
-        final int width = getWidth();
-        final int height = getHeight();
-        final int[] channels = rgb(accent);
-        final int dark = 0xFF000000 | ((channels[0] / 4) << 16) | ((channels[1] / 4) << 8) | channels[2] / 4;
+        final int y1 = y0 + getHeight();
 
-        drawRoundedCard(graphics, x0, y0, x0 + width, y0 + height, ColorUtils.lerpColor(0xFF2A2A2E, dark, eased), ColorUtils.lerpColor(0xFF3A3A3E, 0xFF000000 | dimAccent(accent), eased));
+        final int offTrack = mixRgb(FIELD, FIELD_HOVER, hoverAnimation);
+        final int offBorder = mixRgb(FIELD_BORDER, FIELD_BORDER_HOVER, hoverAnimation);
+        final int onTrack = mixRgb(mixRgb(ROW, accent, 0.55f), accent, 0.12f * hoverAnimation);
+        final int onBorder = mixRgb(onTrack, accent, 0.55f);
+        frame(graphics, x0, y0, x0 + getWidth(), y1, opaque(mixRgb(offTrack, onTrack, on)), opaque(mixRgb(offBorder, onBorder, on)), 1);
 
-        final int padding = 3;
-        final int knobWidth = 14;
-        final int knobX = x0 + padding + (int) ((width - knobWidth - padding * 2) * eased);
-        final int knob = ColorUtils.lerpColor(0xFF555555, accent, eased);
-        graphics.fill(knobX + 1, y0 + padding, knobX + knobWidth - 1, y0 + height - padding, knob);
-        graphics.fill(knobX, y0 + padding + 1, knobX + knobWidth, y0 + height - padding - 1, knob);
+        //bounce at the end
+        final int travel = getWidth() - PADDING * 2 - KNOB_WIDTH;
+        final float pressed = Math.abs(position - on) * travel;
+        final float stretch = pressed > 0f ? 0f : Math.min(3f, Math.abs(knob.velocity) * 0.3f);
+        final int knobWidth = Math.round(KNOB_WIDTH + stretch - Math.min(3f, pressed * 1.5f));
+        final boolean anchoredRight = position > 1f || position >= 0f && knob.velocity > 0f;
+        final float exactX = x0 + PADDING + on * travel + (anchoredRight ? KNOB_WIDTH - knobWidth : 0f);
+        final int knobX = Mth.floor(exactX);
 
-        if (eased > 0.5f) {
-            final int glowAlpha = (int) (0x30 * (eased - 0.5f) * 2f);
-            final int glow = (glowAlpha << 24) | (channels[0] << 16) | (channels[1] << 8) | channels[2];
-
-            graphics.fill(knobX - 1, y0 + padding + 1, knobX, y0 + height - padding - 1, glow);
-            graphics.fill(knobX + knobWidth, y0 + padding + 1, knobX + knobWidth + 1, y0 + height - padding - 1, glow);
-        }
-
-        final Minecraft client = Minecraft.getInstance();
-        final int textY = y0 + (height - client.font.lineHeight) / 2 + 1;
-        if (eased > 0.6f) {
-            int alpha = (int) (0xFF * (eased - 0.6f) / 0.4f);
-            if (alpha >= 0x10) {
-                graphics.drawString(client.font, "ON", x0 + 6, textY, withAlpha(accent, alpha), false);
-            }
-
-        }
-        else if (eased < 0.4f) {
-            final int alpha = (int) (0xFF * (0.4f - eased) / 0.4f);
-            if (alpha >= 0x10) {
-                final String text = "OFF";
-                graphics.drawString(client.font, text, x0 + width - 5 - client.font.width(text), textY, withAlpha(0x666666, alpha), false);
-            }
-
-        }
-
+        graphics.pose().pushPose();
+        graphics.pose().translate(exactX - knobX, 0f, 0f);
+        rounded(graphics, knobX, y0 + PADDING, knobX + knobWidth, y1 - PADDING, opaque(mixRgb(0x8E8E96, 0xFFFFFF, on)), 1);
+        graphics.pose().popPose();
     }
 
     @Override

@@ -9,7 +9,6 @@ import dev.xylonity.tooltipoverhaul.client.frame.CustomFrameManager;
 import dev.xylonity.tooltipoverhaul.client.frame.CustomFrameSource;
 import dev.xylonity.tooltipoverhaul.client.frame.FrameTemplates;
 import dev.xylonity.tooltipoverhaul.client.style.preview.PreviewPanelDecorations;
-import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
 import dev.xylonity.tooltipoverhaul.config.TooltipsConfig;
 import dev.xylonity.tooltipoverhaul.config.parser.ConfigColorParser;
 import net.minecraft.Util;
@@ -17,7 +16,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
@@ -25,7 +23,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.Item;
@@ -39,6 +36,7 @@ import javax.annotation.Nullable;
 import java.io.InputStream;
 import java.util.*;
 
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigMotion.*;
 import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
 import static dev.xylonity.tooltipoverhaul.client.screen.config.FrameFieldSchema.*;
 import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.*;
@@ -48,8 +46,6 @@ import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.*;
  */
 public class FrameEditorScreen extends AbstractConfigScreen {
 
-    private static final int HEADER_HEIGHT = ConfigScreenStyle.HEADER_HEIGHT;
-    private static final int FOOTER_HEIGHT = 32;
     private static final int MAX_LIST_COLORS = 3;
 
     private final FrameEditorDocument document;
@@ -74,11 +70,13 @@ public class FrameEditorScreen extends AbstractConfigScreen {
     private @Nullable SearchBox searchBox;
     private @Nullable EditBox focusedBox = null;
 
-    private final ConfigThreePaneLayout panelLayout = new ConfigThreePaneLayout(10, 8, HEADER_HEIGHT + 6,
-            FOOTER_HEIGHT + 26, FOOTER_HEIGHT + 4, 130, 96, 220, 140);
+    private final ConfigThreePaneLayout panelLayout = new ConfigThreePaneLayout(MARGIN, 8, HEADER_HEIGHT + 6,
+            FOOTER_HEIGHT + 22, FOOTER_HEIGHT, 130, 96, 220, 140);
 
     private boolean draggingListSplitter = false;
     private boolean draggingPreviewSplitter = false;
+    private float listSplitterAnimation;
+    private float previewSplitterAnimation;
     private @Nullable ConfigIconButton createEntryButton = null;
     private @Nullable ConfigIconButton cloneEntryButton = null;
     private @Nullable ConfigIconButton deleteEntryButton = null;
@@ -88,6 +86,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
     // Scrollbar dragging
     private boolean draggingFormBar = false;
+    private float formBarAnimation;
     private double barDragOffset = 0;
 
     // Field and color index the open picker writes into
@@ -368,16 +367,16 @@ public class FrameEditorScreen extends AbstractConfigScreen {
     }
 
     private int formViewportTop() {
-        return formTop() + 2;
+        return formTop() + 1;
     }
 
     private int sectionNavigationOffset() {
-        sectionTabs.layout(formLeft() + 6, formTop() + 6 - (int) formScroll, formRight() - formLeft() - 14);
+        sectionTabs.layout(formLeft() + FORM_PADDING, formTop() + FORM_PADDING - (int) formScroll, formRight() - formLeft() - FORM_PADDING - SCROLLBAR_ZONE);
         return selectedEntry() == null || !sectionTabs.visible() ? 0 : sectionTabs.height() + 4;
     }
 
     private int formRowsAnchor() {
-        return formTop() + 6 + sectionNavigationOffset() - (int) formScroll;
+        return formTop() + FORM_PADDING + sectionNavigationOffset() - (int) formScroll;
     }
 
     private int formBottom() {
@@ -393,7 +392,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         entryList = createEntryList();
         entryList.revealSelected();
 
-        addCenteredFooterButtons(92, 8,
+        addCenteredFooterButtons(90,
                 new FooterAction(Component.translatable("tooltipoverhaul.config.frames.save"), () -> {applyFocused();save();}, true),
                 new FooterAction(Component.translatable("tooltipoverhaul.config.frames.back"), this::onClose, false)
         );
@@ -407,8 +406,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
             entries = editingTemplates ? templateEntries : frameEntries;
             refreshEntryList(true);
             select(entries.isEmpty() ? -1 : 0);
-        }, accent));
-        libraryEntryButton.setTooltip(Tooltip.create(Component.translatable("tooltipoverhaul.config.frames.templates_hint")));
+        }));
 
         createEntryButton = addRenderableWidget(new ConfigIconButton(listLeft(), manageY, buttonWidth, ConfigIconButton.Icon.ADD,
                 Component.translatable("tooltipoverhaul.config.frames.create"), button -> {
@@ -425,7 +423,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
             refreshEntryList(false);
             entryList.reveal();
             select(entries.size() - 1);
-        }, accent));
+        }));
 
         cloneEntryButton = addRenderableWidget(new ConfigIconButton(listLeft() + buttonWidth + 4, manageY, buttonWidth, ConfigIconButton.Icon.COPY,
                 Component.translatable("tooltipoverhaul.config.frames.clone"), button -> {
@@ -444,7 +442,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
                 select(selected + 1);
             }
 
-        }, accent));
+        }));
 
         deleteEntryButton = addRenderableWidget(new ConfigIconButton(listLeft() + (buttonWidth + 4) * 2, manageY, buttonWidth, ConfigIconButton.Icon.TRASH,
                 Component.translatable("tooltipoverhaul.config.frames.delete"), button -> {
@@ -455,10 +453,10 @@ public class FrameEditorScreen extends AbstractConfigScreen {
                 select(Math.min(selected, entries.size() - 1));
             }
 
-        }, accent));
+        }));
 
         final int searchWidth = Math.min(200, this.width / 3);
-        final int searchX = this.width - searchWidth - 14;
+        final int searchX = this.width - searchWidth - MARGIN;
         final int searchY = (HEADER_HEIGHT - 16) / 2 - 1;
         searchBox = new SearchBox(font, searchX, searchY, searchWidth, 16, accent);
         searchBox.setResponder(query -> {
@@ -492,9 +490,9 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
             @Override
             public int rowHeight(JsonObject entry, int index, int contentWidth) {
-                final int textWidth = Math.max(4, contentWidth - 42);
-                int lines = Math.max(1, font.split(label(entry, index), textWidth).size());
-                return Math.max(22, lines * font.lineHeight + Math.max(0, lines - 1) + 6);
+                final int textWidth = Math.max(4, contentWidth - 15 - leadingWidth(entry, index) - trailingWidth(entry, index));
+                final int lines = Math.max(1, font.split(label(entry, index), textWidth).size());
+                return Math.max(22, lines * (font.lineHeight + 1) + 8);
             }
 
             @Override
@@ -504,7 +502,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
             @Override
             public int trailingWidth(JsonObject entry, int index) {
-                return 14;
+                return ConfigIconButton.Icon.ALIGN.width;
             }
 
             @Override
@@ -514,16 +512,16 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
             @Override
             public void renderLeading(GuiGraphics graphics, JsonObject entry, int index, int x, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
-                previewPanel.renderListIcon(graphics, entry, x, y + (rowHeight - 2 - 16) / 2, alpha / 255f);
+                previewPanel.renderListIcon(graphics, entry, x, y + (rowHeight - 16) / 2, alpha / 255f);
             }
 
             @Override
             public void renderTrailing(GuiGraphics graphics, JsonObject entry, int index, int right, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
-                ConfigIconButton.drawIcon(graphics, ConfigIconButton.Icon.ALIGN, right - ConfigIconButton.Icon.ALIGN.width, y + (rowHeight - ConfigIconButton.Icon.ALIGN.height) / 2, withAlpha(selected ? accent : 0x505050, alpha));
+                ConfigIconButton.drawIcon(graphics, ConfigIconButton.Icon.ALIGN, right - ConfigIconButton.Icon.ALIGN.width, y + (rowHeight - ConfigIconButton.Icon.ALIGN.height) / 2, withAlpha(selected || hovered ? TEXT_DIM : TEXT_FAINT, alpha));
             }
 
         };
-        ConfigNavigationList<JsonObject> list = new ConfigNavigationList<>(listLeft(), listTop(), listWidth(), listBottom() - listTop(), Component.literal(I18n.get("tooltipoverhaul.config.frames.entries").toUpperCase(Locale.ROOT)),
+        ConfigNavigationList<JsonObject> list = new ConfigNavigationList<>(listLeft(), listTop(), listWidth(), listBottom() - listTop(), Component.translatable("tooltipoverhaul.config.frames.entries"),
                 accent, entries, adapter, index -> {
             applyFocused();
             if (index >= 0 && index < entries.size()) {
@@ -575,11 +573,11 @@ public class FrameEditorScreen extends AbstractConfigScreen {
             this.containingSection = section;
             this.entry = null;
             this.searchIndex = normalizeSearch(section + " " + I18n.get("tooltipoverhaul.config.frames.section." + section));
-            initialize(Component.empty(), "", null, section, FrameEditorScreen.this.accent, 20);
+            initialize(Component.empty(), "", null, section, FrameEditorScreen.this.accent, SECTION_HEIGHT);
         }
 
         FieldRow(FieldSpec spec, JsonObject entry, String containingSection) {
-            super(Component.literal(fieldLabel(spec.key())), fieldDescription(spec.key()), null, spec.key(), FrameEditorScreen.this.accent, 32);
+            super(Component.literal(fieldLabel(spec.key())), fieldDescription(spec.key()), null, spec.key(), FrameEditorScreen.this.accent);
             this.spec = spec;
             this.section = null;
             this.containingSection = containingSection;
@@ -641,11 +639,11 @@ public class FrameEditorScreen extends AbstractConfigScreen {
             }
             else if (spec.kind() == Kind.BOOL || spec.kind() == Kind.CHOICE) {
                 final String[] options = spec.key().equals("extends") ? templateOptions(entry) : spec.kind() == Kind.BOOL ? BOOL_OPTIONS : withInherit(spec.options());
-                this.widget = new ConfigOptionButton<>(0, 0, widgetWidth(), 18,
+                final ConfigOptionButton<String> button = new ConfigOptionButton<>(0, 0, widgetWidth(), 18,
                         Arrays.asList(options), readChoice(entry, spec, options), accent,
                         value -> value, FrameEditorScreen::optionLabel,
-                        value -> writeChoice(entry, spec, value), () -> { }, modals,
-                        FrameEditorScreen.this.width, FrameEditorScreen.this.height);
+                        value -> writeChoice(entry, spec, value), () -> { }, modals);
+                this.widget = spec.key().equals("extends") ? button.withDropdown() : button;
             }
             else {
                 final StyledEditBox box = spec.key().equals("itemRating") ? new LocalizedEditBox(minecraft.font, widgetWidth(), accent)
@@ -653,6 +651,8 @@ public class FrameEditorScreen extends AbstractConfigScreen {
                 box.setMaxLength(spec.kind() == Kind.LIST ? 32767 : 1024);
                 box.setValue(readText(entry, spec));
                 box.setResponder(value -> writeText(entry, spec, value));
+                box.setExpandable(spec.kind() != Kind.INT && spec.kind() != Kind.FLOAT);
+                box.showEmptyHint();
                 this.widget = box;
             }
 
@@ -670,7 +670,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
                         previewPanel.replayTooltipAnimation();
                     }
 
-                }, accent);
+                });
 
             }
 
@@ -678,18 +678,26 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
         @Override
         protected void prepareWidgetWidth(int rowWidth) {
-            if (widget instanceof StyledEditBox box) {
-                box.setBaseWidth(widgetWidth());
-            }
-            else if (widget != null) {
-                widget.setWidth(widgetWidth());
-            }
-
+            fitWidget(widgetWidth());
         }
 
         @Override
-        protected int expandedWidgetWidth(int rowWidth) {
-            return rowWidth - 16;
+        protected int accessoryWidth() {
+            if (replay != null) {
+                return 22;
+            }
+
+            if (spec == null || !(widget instanceof EditBox)) {
+                return 0;
+            }
+
+            return switch (spec.kind()) {
+                case LIST -> 22;
+                case COLOR, COLOR_INT -> 16;
+                case COLOR_LIST -> MAX_LIST_COLORS * 14 + 2;
+                default -> spec.key().equals("texture") ? 22 : 0;
+            };
+
         }
 
         @Override
@@ -698,22 +706,46 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         }
 
         @Override
-        protected void renderAccessories(GuiGraphics graphics, int mouseX, int mouseY, int widgetX, int widgetY, int alpha, float textFade, float entrance, float hover) {
+        protected boolean canReset() {
+            return isModified();
+        }
+
+        @Override
+        protected void reset() {
+            resetRow(this);
+        }
+
+        @Override
+        void hide() {
+            super.hide();
+            swatchHits.clear();
             if (replay != null) {
-                replay.setX(widgetX - 22);
+                replay.setY(-1000);
+            }
+
+        }
+
+        @Override
+        protected int renderAccessories(GuiGraphics graphics, int mouseX, int mouseY, int widgetX, int widgetY) {
+            int leftmost = widgetX;
+            if (replay != null) {
+                leftmost = widgetX - 22;
+                replay.setX(leftmost);
                 replay.setY(widgetY);
-                replay.setAlpha(entrance);
                 replay.render(graphics, mouseX, mouseY, 0);
             }
 
-            renderRowSwatches(graphics, this, mouseX, mouseY, textFade * entrance);
-            renderRowReset(graphics, this, mouseX, mouseY, widgetX, hover, entrance);
+            renderRowSwatches(graphics, this, mouseX, mouseY, widgetX, widgetY);
+            for (int[] hit : swatchHits) {
+                leftmost = Math.min(leftmost, hit[0]);
+            }
+
+            return leftmost;
         }
 
         int widgetWidth() {
             final int formW = formRight() - formLeft();
-            final int available = Math.max(36, formW - 52);
-            return Math.min(available, Math.min(130, Math.max(88, (int) (formW / 3.5f))));
+            return Mth.clamp((int) (formW / 3.5f), Math.min(88, (int) (formW * 0.42f)), 130);
         }
 
         boolean matchesSearch(String query) {
@@ -931,7 +963,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
                     visibleRows.add(row);
                 }
                 else {
-                    hideRow(row);
+                    row.hide();
                 }
 
             }
@@ -951,7 +983,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
             }
 
             if (!sectionMatches && !row.matchesSearch(searchQuery)) {
-                hideRow(row);
+                row.hide();
                 continue;
             }
 
@@ -965,23 +997,16 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
         for (FieldRow row : rows) {
             if (!visibleRows.contains(row)) {
-                hideRow(row);
+                row.hide();
             }
 
         }
 
     }
 
-    private static void hideRow(FieldRow row) {
-        row.swatchHits.clear();
-        if (row.widget != null) {
-            row.widget.setY(-1000);
-            if (row.replay != null) {
-                row.replay.setY(-1000);
-            }
-
-        }
-
+    @Override
+    protected int titleRight() {
+        return searchBox == null ? super.titleRight() : searchBox.getX() - 12;
     }
 
     @Override
@@ -990,8 +1015,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         clampPanelWidths();
         layoutEntryButtons();
         final String sourceLabel = source.primary() ? I18n.get("tooltipoverhaul.config.frames.subtitle") : source.location().toString();
-        renderScreenShell(graphics, font.plainSubstrByWidth(sourceLabel,
-                Math.max(60, (searchBox == null ? width : searchBox.getX()) - 30)));
+        renderScreenShell(graphics, sourceLabel);
 
         renderHeader(graphics);
         renderList(graphics, mouseX, mouseY, partialTick);
@@ -1011,34 +1035,37 @@ public class FrameEditorScreen extends AbstractConfigScreen {
     }
 
     private void renderPanelSplitters(GuiGraphics graphics, int mouseX, int mouseY) {
-        renderPanelSplitter(graphics, listSplitterX(), draggingListSplitter || overListSplitter(mouseX, mouseY));
-        renderPanelSplitter(graphics, previewSplitterX(), draggingPreviewSplitter || overPreviewSplitter(mouseX, mouseY));
+        final boolean free = !modals.isOpen();
+        listSplitterAnimation = approach(listSplitterAnimation, draggingListSplitter || free && overListSplitter(mouseX, mouseY) ? 1f : 0f, 16f);
+        previewSplitterAnimation = approach(previewSplitterAnimation, draggingPreviewSplitter || free && overPreviewSplitter(mouseX, mouseY) ? 1f : 0f, 16f);
+        renderPanelSplitter(graphics, listSplitterX(), listSplitterAnimation);
+        renderPanelSplitter(graphics, previewSplitterX(), previewSplitterAnimation);
     }
 
-    private void renderPanelSplitter(GuiGraphics graphics, int x, boolean active) {
-        final int color = active ? withAlpha(dimAccent(accent), 0xD0) : 0x302E2E32;
-        graphics.fill(x, formTop() + 5, x + 1, formBottom() - 5, color);
+    private void renderPanelSplitter(GuiGraphics graphics, int x, float active) {
+        final int middleY = (formTop() + formBottom()) / 2;
+        final int half = Math.round(Mth.lerp(active, 7f, (formBottom() - formTop()) / 2f - 4f));
+        graphics.fill(x, middleY - half, x + 1, middleY + half, opaque(mixRgb(FIELD_BORDER, accent, active)));
 
-        if (active) {
-            final int middleY = (formTop() + formBottom()) / 2;
+        if (active > 0.05f) {
             final ConfigIconButton.Icon icon = ConfigIconButton.Icon.RESIZE_PANEL;
-            ConfigIconButton.drawIcon(graphics, icon, x - (icon.width - 1) / 2, middleY - icon.height / 2, color);
+            ConfigIconButton.drawIcon(graphics, icon, x - (icon.width - 1) / 2, middleY - icon.height / 2, withAlpha(accent, (int) (0xFF * active)));
         }
 
     }
 
     private void renderHeader(GuiGraphics graphics) {
-        final int tagY = HEADER_HEIGHT - font.lineHeight + 1;
+        final int tagY = searchBox == null ? HEADER_HEIGHT - font.lineHeight : searchBox.getY() + searchBox.getHeight() + 4;
         if (dirty) {
             final String tag = !draftError.isEmpty() ? I18n.get("tooltipoverhaul.config.frames.draft_error") : I18n.get("tooltipoverhaul.config.frames." + (document.hasDraft() ? "draft_saved" : "unsaved"));
-            graphics.drawString(font, tag, this.width - font.width(tag) - 14, tagY, 0xFFFFB040, false);
+            graphics.drawString(font, tag, this.width - font.width(tag) - MARGIN, tagY, opaque(draftError.isEmpty() ? WARNING : ERROR), false);
             return;
         }
 
         final float fade = savedFlashAt > 0 ? 1f - Mth.clamp((Util.getMillis() - savedFlashAt) / 1600f, 0f, 1f) : 0f;
         if (fade > 0.06f) {
             final String tag = I18n.get("tooltipoverhaul.config.frames.saved");
-            graphics.drawString(font, tag, this.width - font.width(tag) - 14, tagY, withAlpha(0x5FCB6A, (int) (0xFF * fade)), false);
+            graphics.drawString(font, tag, this.width - font.width(tag) - MARGIN, tagY, withAlpha(0x5FCB6A, (int) (0xFF * fade)), false);
         }
 
     }
@@ -1071,11 +1098,11 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         final int x1 = formRight();
         final int y1 = formBottom();
 
-        drawCard(graphics, x0, y0, x1, y1, 0xE6111113, 0xFF232327);
+        renderPanel(graphics, x0, y0, x1, y1);
 
         if (selectedEntry() == null) {
             final String empty = I18n.get(loadFailed ? "tooltipoverhaul.config.frames.load_failed" : "tooltipoverhaul.config.frames.no_selection");
-            graphics.drawString(font, empty, x0 + (x1 - x0 - font.width(empty)) / 2, (y0 + y1) / 2 - 4, 0xFF555555, false);
+            graphics.drawString(font, empty, x0 + (x1 - x0 - font.width(empty)) / 2, (y0 + y1) / 2 - 4, opaque(TEXT_MUTED), false);
             return;
         }
 
@@ -1086,23 +1113,28 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
         if (visibleRows.isEmpty()) {
             final String empty = I18n.get("tooltipoverhaul.config.empty_search", searchQuery);
-            graphics.drawString(font, empty, x0 + (x1 - x0 - font.width(empty)) / 2, (formViewportTop() + y1) / 2 - 4, 0xFF555555, false);
+            graphics.drawString(font, empty, x0 + (x1 - x0 - font.width(empty)) / 2, (formViewportTop() + y1) / 2 - 4, opaque(TEXT_MUTED), false);
             return;
         }
 
         formScroll = Mth.clamp(formScroll, 0, maxFormScroll());
         final int viewportTop = formViewportTop();
         final int rowsAnchor = formRowsAnchor();
-        final int tabsAlpha = Math.round(0xFF * AnimationUtils.easeOutCubic(Mth.clamp((now - openedAt) / 170f, 0f, 1f)));
+        final int tabsAlpha = Math.round(0xFF * ease((now - openedAt) / 300f));
 
-        graphics.enableScissor(x0, viewportTop, x1, y1 - 2);
+        graphics.enableScissor(x0 + 1, viewportTop, x1 - 1, y1 - 1);
 
         sectionTabs.render(graphics, mouseX, mouseY, tabsAlpha);
 
-        final boolean mouseInForm = mouseX >= x0 && mouseX < x1 - 10 && mouseY >= viewportTop && mouseY < y1;
+        final boolean mouseInForm = mouseX >= x0 && mouseX < x1 - SCROLLBAR_ZONE && mouseY >= viewportTop && mouseY < y1;
         FieldRow hoverCandidate = null;
 
-        int y = rowsAnchor + 4;
+        for (FieldRow row : visibleRows) {
+            row.tickExpand();
+        }
+
+        int overflow = 0;
+        int y = rowsAnchor;
         for (int rowIndex = 0; rowIndex < visibleRows.size(); rowIndex++) {
             y += rowGapBefore(rowIndex);
 
@@ -1110,50 +1142,40 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
             row.currentY = y;
 
-            final int baseRowLeft = x0 + 6;
-            final int baseRowRight = x1 - 8;
+            final int baseRowLeft = x0 + FORM_PADDING;
+            final int baseRowRight = x1 - SCROLLBAR_ZONE;
             if (row.widget != null) {
                 row.recalcHeight(baseRowRight - baseRowLeft);
             }
 
-            if (y + row.height >= viewportTop && y <= y1) {
-                final float entrance = AnimationUtils.easeOutCubic(Mth.clamp((now - formRevealAt - Math.min(rowIndex, 12) * 35L) / 170f, 0f, 1f));
-                final int slide = Math.round((1f - entrance) * 16f);
-                final int entranceAlpha = Math.round(0xFF * entrance);
+            if (y + row.fullHeight() >= viewportTop && y <= y1) {
+                final float entrance = rowEntrance(now, formRevealAt, rowIndex);
                 if (row.section != null) {
                     final String label = I18n.get("tooltipoverhaul.config.frames.section." + row.section);
-                    renderSectionHeader(graphics, font, label, baseRowLeft + slide, y, baseRowRight - baseRowLeft, accent, entranceAlpha);
+                    renderSectionHeader(graphics, font, label, baseRowLeft, y, entrance);
                 }
                 else if (row.spec != null && row.widget != null) {
-                    final boolean rowHovered = mouseInForm && mouseX >= baseRowLeft && mouseX < baseRowRight && mouseY >= y && mouseY < y + row.height;
-                    row.render(graphics, rowIndex, y, baseRowLeft, baseRowRight - baseRowLeft, mouseX, mouseY, rowHovered, entrance, partialTick);
+                    final boolean rowHovered = mouseInForm && mouseX >= baseRowLeft && mouseX < baseRowRight && mouseY >= y && mouseY < y + row.fullHeight();
+                    row.render(graphics, y, baseRowLeft, baseRowRight - baseRowLeft, mouseX, mouseY, rowHovered, entrance, partialTick);
 
                     if (rowHovered && mouseX < row.widget.getX() - 20) {
                         hoverCandidate = row;
                     }
 
+                    overflow = Math.max(overflow, row.overflowBelow(y1));
                 }
 
             }
             else {
-                row.swatchHits.clear();
-                if (row.widget != null) {
-                    row.widget.setY(-1000);
-                    if (row.replay != null) {
-                        row.replay.setY(-1000);
-                    }
-
-                }
-
+                row.hide();
             }
 
-            y += row.height;
+            y += row.fullHeight();
         }
 
-        if (sectionTabs.visible()) {
-            graphics.fill(x0 + 6, rowsAnchor, x1 - 8, rowsAnchor + 1, (Math.round(0x20 * tabsAlpha / 255f) << 24) | 0xFFFFFF);
-        }
+        formScroll = approach((float) formScroll, (float) formScroll + overflow, 20f);
 
+        ConfigScroll.renderEdges(graphics, x0 + 2, viewportTop, x1 - 2, y1 - 1, formScroll, maxFormScroll());
         graphics.disableScissor();
 
         if (hoverCandidate != hoveredRow) {
@@ -1166,27 +1188,10 @@ public class FrameEditorScreen extends AbstractConfigScreen {
             hoverMouseY = mouseY;
         }
 
-        renderScrollbar(graphics, formBarGeometry(), x1, mouseX, mouseY);
-    }
-
-    private void renderRowReset(GuiGraphics graphics, FieldRow row, int mouseX, int mouseY, int widgetX, float hover, float entrance) {
-        if (row.spec == null || row.widget == null || hover <= 0.3f || !row.isModified() || entrance <= 0f) {
-            return;
-        }
-
-        int leftmost = row.replay != null ? widgetX - 22 : widgetX;
-        for (int[] hit : row.swatchHits) {
-            leftmost = Math.min(leftmost, hit[0]);
-        }
-
-        final int resetX = leftmost - 22;
-        final int resetY = row.widget.getY() + (row.widget.getHeight() - 18) / 2;
-        final boolean hovered = mouseX >= resetX && mouseX < resetX + 18 && mouseY >= resetY && mouseY < resetY + 18;
-        final int alpha = (int) (0xFF * entrance * (hover - 0.3f) / 0.7f);
-        drawCard(graphics, resetX, resetY, resetX + 18, resetY + 18, withAlpha(hovered ? 0x202024 : 0x1A1A1C, alpha), withAlpha(hovered ? dimAccent(accent) : 0x2E2E32, alpha));
-        ConfigIconButton.drawIcon(graphics, ConfigIconButton.Icon.REPEAT, resetX + (18 - ConfigIconButton.Icon.REPEAT.width) / 2,
-                resetY + (18 - ConfigIconButton.Icon.REPEAT.height) / 2, hovered ? withAlpha(accent & 0x00FFFFFF, alpha) : withAlpha(0x8A8A8A, alpha));
-        row.swatchHits.add(new int[] { resetX, resetY, -4, 18 });
+        final ConfigScroll.Geometry bar = formBarGeometry();
+        final boolean barActive = draggingFormBar || !modals.isOpen() && ConfigScroll.isHovered(x1, bar, mouseX, mouseY);
+        formBarAnimation = approach(formBarAnimation, barActive ? 1f : 0f, 14f);
+        ConfigScroll.render(graphics, x1, bar, formBarAnimation);
     }
 
     private void resetRow(FieldRow row) {
@@ -1208,37 +1213,29 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         refreshInheritedText();
     }
 
-    private void renderRowSwatches(GuiGraphics graphics, FieldRow row, int mouseX, int mouseY, float textFade) {
+    private void renderRowSwatches(GuiGraphics graphics, FieldRow row, int mouseX, int mouseY, int widgetX, int widgetY) {
         row.swatchHits.clear();
-        if (row.spec == null || row.widget == null || textFade < 0.5f) {
+        if (row.spec == null || row.widget == null) {
             return;
         }
 
         final Kind kind = row.spec.kind();
 
         if ("texture".equals(row.spec.key()) && row.widget instanceof EditBox) {
-            final int catalogX = row.widget.getX() - 22;
-            final int catalogY = row.widget.getY();
+            final int catalogX = widgetX - 22;
+            final int catalogY = widgetY;
             final boolean hovered = mouseX >= catalogX && mouseX < catalogX + 18 && mouseY >= catalogY && mouseY < catalogY + 18;
-            final int iconColor = hovered ? accent : 0xFF808080;
-
-            graphics.fill(catalogX, catalogY, catalogX + 18, catalogY + 18, hovered ? 0xFF26262A : 0xFF1A1A1C);
-            drawNotchedBorder(graphics, catalogX, catalogY, catalogX + 18, catalogY + 18, buttonBorder(accent, hovered ? 1f : 0f));
-            ConfigIconButton.drawIcon(graphics, ConfigIconButton.Icon.MENU, catalogX + (18 - ConfigIconButton.Icon.MENU.width) / 2, catalogY + (18 - ConfigIconButton.Icon.MENU.height) / 2, iconColor);
+            ConfigIconButton.drawFace(graphics, ConfigIconButton.Icon.MENU, catalogX, catalogY, 18, 18, hovered ? 1f : 0f, 0xFF);
             row.swatchHits.add(new int[] { catalogX, catalogY, -3, 18 });
             return;
         }
 
         // Lists fields to specify multiple matching items in a better way
         if (kind == Kind.LIST && row.widget instanceof EditBox) {
-            final int listX = row.widget.getX() - 22;
-            final int listY = row.widget.getY();
+            final int listX = widgetX - 22;
+            final int listY = widgetY;
             final boolean hovered = mouseX >= listX && mouseX < listX + 18 && mouseY >= listY && mouseY < listY + 18;
-
-            graphics.fill(listX, listY, listX + 18, listY + 18, hovered ? 0xFF26262A : 0xFF1A1A1C);
-            drawNotchedBorder(graphics, listX, listY, listX + 18, listY + 18, buttonBorder(accent, hovered ? 1f : 0f));
-            ConfigIconButton.drawIcon(graphics, ConfigIconButton.Icon.MENU, listX + (18 - ConfigIconButton.Icon.MENU.width) / 2, listY + (18 - ConfigIconButton.Icon.MENU.height) / 2, hovered ? accent : 0xFF808080);
-
+            ConfigIconButton.drawFace(graphics, ConfigIconButton.Icon.MENU, listX, listY, 18, 18, hovered ? 1f : 0f, 0xFF);
             row.swatchHits.add(new int[] { listX, listY, -2, 18 });
 
             return;
@@ -1249,15 +1246,14 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         }
 
         final List<String> parts = colorParts(box.getValue(), kind);
-        int swatchX = row.widget.getX() - 16;
-        final int swatchY = row.widget.getY() + 3;
+        int swatchX = widgetX - 16;
+        final int swatchY = widgetY + 3;
 
         // Color append
         if ((kind == Kind.COLOR_LIST && parts.size() < MAX_LIST_COLORS) || parts.isEmpty()) {
             final boolean hovered = mouseX >= swatchX && mouseX < swatchX + 12 && mouseY >= swatchY && mouseY < swatchY + 12;
-            graphics.fill(swatchX, swatchY, swatchX + 12, swatchY + 12, hovered ? 0xFF26262A : 0xFF1A1A1C);
-            drawNotchedBorder(graphics, swatchX, swatchY, swatchX + 12, swatchY + 12, buttonBorder(accent, hovered ? 1f : 0f));
-            graphics.drawString(font, "+", swatchX + 4, swatchY + 2, hovered ? accent : 0xFF808080, false);
+            frame(graphics, swatchX, swatchY, swatchX + 12, swatchY + 12, opaque(hovered ? FIELD_HOVER : FIELD), opaque(FIELD_BORDER_HOVER), 1);
+            PixelIcon.PLUS.draw(graphics, swatchX + (12 - PixelIcon.PLUS.width) / 2, swatchY + (12 - PixelIcon.PLUS.height) / 2, opaque(hovered ? 0xFFFFFF : TEXT_DIM));
             row.swatchHits.add(new int[] { swatchX, swatchY, -1, 12 });
             swatchX -= 14;
         }
@@ -1265,7 +1261,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         for (int i = parts.size() - 1; i >= 0; i--) {
             final boolean hovered = mouseX >= swatchX && mouseX < swatchX + 12 && mouseY >= swatchY && mouseY < swatchY + 12;
             swatchHintHovered |= hovered;
-            drawColorSwatch(graphics, swatchX, swatchY, 12, ConfigColorParser.parseColor(parts.get(i)), accent, hovered, 0xFF);
+            drawColorSwatch(graphics, swatchX, swatchY, 12, ConfigColorParser.parseColor(parts.get(i)), hovered);
             row.swatchHits.add(new int[] { swatchX, swatchY, i, 12 });
             swatchX -= 14;
         }
@@ -1277,14 +1273,14 @@ public class FrameEditorScreen extends AbstractConfigScreen {
     }
 
     private int totalFormHeight() {
-        int total = 10 + sectionNavigationOffset();
+        int total = FORM_PADDING * 2 + sectionNavigationOffset();
         for (int rowIndex = 0; rowIndex < visibleRows.size(); rowIndex++) {
             final FieldRow row = visibleRows.get(rowIndex);
             if (row.widget != null) {
-                row.recalcHeight(Math.max(1, formRight() - formLeft() - 14));
+                row.recalcHeight(Math.max(1, formRight() - formLeft() - FORM_PADDING - SCROLLBAR_ZONE));
             }
 
-            total += rowGapBefore(rowIndex) + row.height;
+            total += rowGapBefore(rowIndex) + row.fullHeight();
         }
 
         return total;
@@ -1296,10 +1292,6 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
     private @Nullable ConfigScroll.Geometry formBarGeometry() {
         return selectedEntry() == null ? null : ConfigScroll.fromContent(formViewportTop(), formBottom(), totalFormHeight(), formScroll);
-    }
-
-    private void renderScrollbar(GuiGraphics graphics, @Nullable ConfigScroll.Geometry bar, int rightEdge, int mouseX, int mouseY) {
-        ConfigScroll.render(graphics, rightEdge, bar, accent, mouseX, mouseY, draggingFormBar);
     }
 
     private double maxFormScroll() {
@@ -1316,10 +1308,8 @@ public class FrameEditorScreen extends AbstractConfigScreen {
             return;
         }
 
-        final int maxWidth = 200;
         if (swatchHintHovered) {
-            ConfigTooltipRenderer.render(graphics, font, List.of(new ConfigTooltipRenderer.Section(font.split(Component.translatable("tooltipoverhaul.config.swatch_hint"), maxWidth), 0xFFFFFF)),
-                    hoverMouseX, hoverMouseY, width, height, HEADER_HEIGHT + 4, accent, 1f);
+            ConfigTooltipRenderer.render(graphics, font, Component.translatable("tooltipoverhaul.config.swatch_hint"), hoverMouseX, hoverMouseY, width, height);
             return;
         }
 
@@ -1328,25 +1318,24 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         }
 
         final String key = hoveredRow.spec.key();
-        final List<FormattedCharSequence> lines = new ArrayList<>(font.split(Component.translatable("tooltipoverhaul.config.frames.tooltip.key", key).withStyle(style -> style.withColor(0x70707A)), maxWidth));
+        final List<ConfigTooltipRenderer.Line> lines = hoveredRow.hiddenTexts();
+        lines.add(ConfigTooltipRenderer.Line.of(Component.translatable("tooltipoverhaul.config.frames.tooltip.key", key), TEXT_MUTED));
 
         if (hoveredRow.entry != null && hoveredRow.widget instanceof EditBox) {
             if (hoveredRow.isModified()) {
                 final JsonObject withoutOverride = hoveredRow.entry.deepCopy();
                 withoutOverride.remove(key);
                 final String fallback = FrameFieldDefaults.read(root, withoutOverride, key, resolveListStack(hoveredRow.entry));
-                lines.addAll(font.split(fallback.isBlank() ? Component.translatable("tooltipoverhaul.config.frames.tooltip.overridden").withStyle(style -> style.withColor(0xC4C4C4))
-                        : Component.translatable("tooltipoverhaul.config.frames.tooltip.default", fallback).withStyle(style -> style.withColor(0xC4C4C4)), maxWidth));
+                lines.add(ConfigTooltipRenderer.Line.of(fallback.isBlank() ? Component.translatable("tooltipoverhaul.config.frames.tooltip.overridden")
+                        : Component.translatable("tooltipoverhaul.config.frames.tooltip.default", fallback), TEXT_SOFT));
             }
             else {
-                lines.addAll(font.split(Component.translatable("tooltipoverhaul.config.frames.tooltip.using_default").withStyle(style -> style.withColor(0x8C8C8C)), maxWidth));
+                lines.add(ConfigTooltipRenderer.Line.of(Component.translatable("tooltipoverhaul.config.frames.tooltip.using_default"), TEXT_DIM));
             }
 
         }
 
-        final float fade = AnimationUtils.easeOutQuad(Mth.clamp((Util.getMillis() - hoveredRowSince - 400) / 120f, 0f, 1f));
-        ConfigTooltipRenderer.render(graphics, font, List.of(new ConfigTooltipRenderer.Section(lines, 0xFFFFFF)),
-                hoverMouseX, hoverMouseY, width, height, HEADER_HEIGHT + 4, accent, fade);
+        ConfigTooltipRenderer.render(graphics, font, lines, hoverMouseX, hoverMouseY, width, height, ease((Util.getMillis() - hoveredRowSince - 400) / 160f));
     }
 
     @Override
@@ -1376,7 +1365,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
         // Form scrollbar
         final ConfigScroll.Geometry formBar = formBarGeometry();
-        if (formBar != null && button == 0 && mouseX >= formRight() - 10 && mouseX < formRight() && mouseY >= formBar.top() && mouseY < formBar.bottom()) {
+        if (formBar != null && button == 0 && mouseX >= formRight() - SCROLLBAR_ZONE && mouseX < formRight() && mouseY >= formBar.top() && mouseY < formBar.bottom()) {
             if (mouseY >= formBar.thumbTop() && mouseY < formBar.thumbTop() + formBar.thumbHeight()) {
                 draggingFormBar = true;
                 barDragOffset = mouseY - formBar.thumbTop();
@@ -1397,24 +1386,27 @@ public class FrameEditorScreen extends AbstractConfigScreen {
                 return true;
             }
 
-            for (FieldRow row : visibleRows) {
+            for (final FieldRow row : visibleRows) {
+                if (row.clickedReset(mouseX, mouseY, button)) {
+                    return true;
+                }
+
                 for (int[] hit : row.swatchHits) {
                     if (mouseX >= hit[0] && mouseX < hit[0] + hit[3]
                             && mouseY >= hit[1] && mouseY < hit[1] + hit[3] && button == 0) {
-                        if (hit[2] == -4) {
-                            resetRow(row);
-                        }
-                        else if (hit[2] == -2) {
-                            openListEditor(row, (int) mouseX, (int) mouseY);
+                        final ConfigPopup.Anchor anchor = new ConfigPopup.Anchor(hit[0], hit[1], hit[3], hit[3]);
+                        if (hit[2] == -2) {
+                            openListEditor(row, anchor);
                         }
                         else if (hit[2] == -3) {
                             openFrameCatalog(row);
                         }
                         else {
-                            openPicker(row, hit[2], (int) mouseX, (int) mouseY);
+                            openPicker(row, hit[2], anchor);
                         }
 
                         playClickSound();
+
                         return true;
                     }
 
@@ -1422,7 +1414,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
             }
 
-            for (FieldRow row : visibleRows) {
+            for (final FieldRow row : visibleRows) {
                 if (row.widget == null) {
                     continue;
                 }
@@ -1450,6 +1442,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
             }
 
             applyFocused();
+
             return true;
         }
 
@@ -1525,7 +1518,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         }
 
         if (mouseX >= formLeft() && mouseX < formRight()) {
-            formScroll = Mth.clamp(formScroll - delta * 18, 0, maxFormScroll());
+            formScroll = Mth.clamp(formScroll - delta * 28, 0, maxFormScroll());
             return true;
         }
 
@@ -1696,7 +1689,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         previewPanel.selectStack(stack);
     }
 
-    private void openListEditor(FieldRow row, int anchorX, int anchorY) {
+    private void openListEditor(FieldRow row, ConfigPopup.Anchor anchor) {
         if (row.spec == null || !(row.widget instanceof EditBox)) {
             return;
         }
@@ -1763,7 +1756,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         }
 
         final EditBox box = (EditBox) row.widget;
-        modals.open(new StringListEditor(width, height, anchorX, anchorY, accent, Component.literal(fieldLabel(row.spec.key())), box.getValue(), null, box::setValue));
+        modals.open(new StringListEditor(anchor, accent, box.getValue(), box::setValue));
     }
 
     private void openFrameCatalog(FieldRow row) {
@@ -1816,7 +1809,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         return options;
     }
 
-    private void openPicker(FieldRow row, int partIndex, int anchorX, int anchorY) {
+    private void openPicker(FieldRow row, int partIndex, ConfigPopup.Anchor anchor) {
         if (row.spec == null || !(row.widget instanceof EditBox box)) {
             return;
         }
@@ -1834,8 +1827,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
         pickerRow = row;
         pickerPartIndex = partIndex;
-        modals.open(new ColorLevelPicker(anchorX, anchorY, HEADER_HEIGHT + 4, this.width, this.height, accent, initial, row.spec.kind() == Kind.COLOR_INT,
-                argb -> pickerPartIndex = applyPickedColor(pickerRow, pickerPartIndex, argb)));
+        modals.open(new ColorLevelPicker(anchor, accent, initial, row.spec.kind() == Kind.COLOR_INT, argb -> pickerPartIndex = applyPickedColor(pickerRow, pickerPartIndex, argb)));
     }
 
     private int applyPickedColor(FieldRow row, int partIndex, int argb) {

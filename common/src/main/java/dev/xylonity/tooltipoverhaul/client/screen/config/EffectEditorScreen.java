@@ -29,7 +29,6 @@ import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.*;
  */
 public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
 
-    private static final int BLUE = 0xFF70B7FF;
     private static final String[] SETTINGS = { "speed", "intensity", "density" };
     private static final EffectParameter[] PARAMETERS = EffectParameter.values();
 
@@ -84,14 +83,13 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
 
     @Override
     protected void addToolbarWidgets() {
-        int x = previewLeft();
-        int width = previewWidth();
-        addRenderableWidget(new FlatButton(x + 6, formTop() + 4, width - 12, 18, text(combined ? "effect_combined" : "effect_solo"),
+        addRenderableWidget(new FlatButton(previewLeft(), formTop(), previewWidth(), 18, text(combined ? "effect_combined" : "effect_solo"),
                 button -> {
                         syncControls();
                         combined = !combined;
                         rebuildScreen();
         }, accent));
+
     }
 
     @Override
@@ -180,9 +178,9 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
                 writePalette();
             });
             final Component label = Component.translatable("tooltipoverhaul.config.frames.effect_color", i + 1);
-            addColorControl(colorBox, label, "effectSettings." + selected + ".colors[" + i + "]", () -> 0xFF000000 | palette[channel], (x0, y0) -> {
+            addColorControl(colorBox, label, "effectSettings." + selected + ".colors[" + i + "]", () -> 0xFF000000 | palette[channel], anchor -> {
                 syncControls();
-                modals.open(new ColorLevelPicker(x0, y0, HEADER_HEIGHT - 2, this.width, height, accent, palette[channel], false, false, argb -> {
+                modals.open(new ColorLevelPicker(anchor, accent, palette[channel], false, false, argb -> {
                     palette[channel] = 0xFF000000 | argb & 0xFFFFFF;
                     writePalette();
                     colorBox.setValue(formatHex(0xFF000000 | palette[channel], false));
@@ -314,16 +312,16 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
     @Override
     protected int entryTrailingWidth(int index) {
         String id = EffectCatalog.IDS.get(index);
-        return active.contains(id) ? font.width(Integer.toString(active.indexOf(id) + 1)) + 3 : 0;
+        return active.contains(id) ? font.width(Integer.toString(active.indexOf(id) + 1)) : 0;
     }
 
     @Override
     protected void renderEntryLeading(GuiGraphics graphics, int index, int x, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
         if (active.contains(EffectCatalog.IDS.get(index))) {
-            ConfigIconButton.drawDiamond(graphics, x + 5, y + (rowHeight - 2) / 2, withAlpha(BLUE, alpha));
+            PixelIcon.CHECK.draw(graphics, x + 1, y + (rowHeight - PixelIcon.CHECK.height) / 2, withAlpha(accent, alpha));
         }
         else {
-            graphics.fill(x + 3, y + rowHeight / 2 - 1, x + 6, y + rowHeight / 2 + 2, withAlpha(0x494952, alpha));
+            graphics.fill(x + 2, y + rowHeight / 2 - 1, x + 5, y + rowHeight / 2 + 2, withAlpha(FIELD_BORDER_HOVER, alpha));
         }
 
     }
@@ -333,7 +331,7 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
         final String id = EffectCatalog.IDS.get(index);
         if (active.contains(id)) {
             final String order = Integer.toString(active.indexOf(id) + 1);
-            graphics.drawString(font, order, right - font.width(order), y + (rowHeight - 2 - font.lineHeight) / 2 + 1, withAlpha(0x527BA8, alpha), false);
+            graphics.drawString(font, order, right - font.width(order), y + (rowHeight - font.lineHeight) / 2 + 1, withAlpha(TEXT_SOFT, alpha), false);
         }
 
     }
