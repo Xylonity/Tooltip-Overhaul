@@ -73,6 +73,14 @@ vec4 smoke(vec2 p) {
     return vec4(color, density * 0.52);
 }
 
+vec4 shade(vec2 p) {
+    if (FieldKind == 5) {
+        return smoke(p);
+    }
+    
+    return undersea(p);
+}
+
 void main() {
     fragColor = vertexColor * ColorModulator;
 }
