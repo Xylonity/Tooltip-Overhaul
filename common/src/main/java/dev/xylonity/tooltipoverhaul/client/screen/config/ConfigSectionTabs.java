@@ -21,12 +21,15 @@ final class ConfigSectionTabs {
 
     private static final int CHIP_HEIGHT = 14;
     private static final int CHIP_PADDING = 6;
-    private static final int GAP = 1;
+    private static final int GAP = 2;
 
     private final int accent;
     private final List<Tab> tabs = new ArrayList<>();
     private @Nullable String selected = null;
     private boolean hidden;
+    private int left;
+    private int top;
+    private int width;
     private int height;
 
     ConfigSectionTabs(int accent) {
@@ -34,8 +37,8 @@ final class ConfigSectionTabs {
     }
 
     void setTabs(List<Tab> updated) {
-        for (Tab tab : updated) {
-            for (Tab previous : tabs) {
+        for (final Tab tab : updated) {
+            for (final Tab previous : tabs) {
                 if (Objects.equals(previous.key, tab.key)) {
                     tab.hover = previous.hover;
                     tab.select = previous.select;
@@ -95,18 +98,24 @@ final class ConfigSectionTabs {
     }
 
     void layout(int left, int top, int width) {
-        if (!visible() || width <= 0) {
+        this.left = left;
+        this.top = top;
+        this.width = width;
+
+        final int first = left + FORM_PADDING - 1;
+        final int last = left + width - SCROLLBAR_ZONE;
+        if (!visible() || last <= first) {
             height = 0;
             return;
         }
 
         final Font font = Minecraft.getInstance().font;
-        int x = left;
-        int y = top;
+        int x = first;
+        int y = top + FORM_PADDING - 1;
         for (Tab tab : tabs) {
             final int chipWidth = font.width(tab.label) + CHIP_PADDING * 2;
-            if (x > left && x + chipWidth > left + width) {
-                x = left;
+            if (x > first && x + chipWidth > last) {
+                x = first;
                 y += CHIP_HEIGHT + GAP;
             }
 
@@ -116,13 +125,16 @@ final class ConfigSectionTabs {
             x += chipWidth + GAP;
         }
 
-        height = y + CHIP_HEIGHT - top;
+        height = y + CHIP_HEIGHT + FORM_PADDING - top;
     }
 
     void render(GuiGraphics graphics, int mouseX, int mouseY, int alpha) {
         if (!visible() || alpha < 0x10) {
             return;
         }
+
+        graphics.fill(left + 1, top, left + width - 1, top + height - 1, withAlpha(BACKGROUND, alpha));
+        graphics.fill(left, top + height - 1, left + width, top + height, withAlpha(SURFACE_BORDER, alpha));
 
         final Font font = Minecraft.getInstance().font;
         for (final Tab tab : tabs) {
@@ -131,8 +143,8 @@ final class ConfigSectionTabs {
             tab.hover = approach(tab.hover, hovered ? 1f : 0f, hovered ? 18f : 8f);
             tab.select = Float.isNaN(tab.select) ? (active ? 1f : 0f) : approach(tab.select, active ? 1f : 0f, 12f);
 
-            rounded(graphics, tab.x, tab.y, tab.x + tab.width, tab.y + CHIP_HEIGHT, withAlpha(0xFFFFFF, (int) (0x09 * tab.hover * (1f - tab.select) * alpha / 255f)), 1);
-            rounded(graphics, tab.x, tab.y, tab.x + tab.width, tab.y + CHIP_HEIGHT, withAlpha(mixRgb(SURFACE, accent, 0.2f), (int) (alpha * tab.select)), 1);
+            final int fill = mixRgb(mixRgb(ROW, FIELD_HOVER, tab.hover), mixRgb(SURFACE, accent, 0.2f), tab.select);
+            rounded(graphics, tab.x, tab.y, tab.x + tab.width, tab.y + CHIP_HEIGHT, withAlpha(fill, alpha), 1);
 
             final int textColor = mixRgb(mixRgb(TEXT_DIM, TEXT_SOFT, tab.hover), TEXT, tab.select);
             graphics.drawString(font, tab.label, tab.x + CHIP_PADDING, tab.y + (CHIP_HEIGHT - font.lineHeight) / 2 + 1, withAlpha(textColor, alpha), false);

@@ -370,13 +370,16 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         return formTop() + 1;
     }
 
-    private int sectionNavigationOffset() {
-        sectionTabs.layout(formLeft() + FORM_PADDING, formTop() + FORM_PADDING - (int) formScroll, formRight() - formLeft() - FORM_PADDING - SCROLLBAR_ZONE);
-        return selectedEntry() == null || !sectionTabs.visible() ? 0 : sectionTabs.height() + 4;
+    /**
+     * Space above the first row taken by the section tabs
+     */
+    private int formTopPad() {
+        sectionTabs.layout(formLeft() + 1, formViewportTop() - (int) formScroll, formRight() - formLeft() - 2);
+        return selectedEntry() == null || !sectionTabs.visible() ? FORM_PADDING : sectionTabs.height() + 3;
     }
 
     private int formRowsAnchor() {
-        return formTop() + FORM_PADDING + sectionNavigationOffset() - (int) formScroll;
+        return formTop() + formTopPad() - (int) formScroll;
     }
 
     private int formBottom() {
@@ -1273,7 +1276,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
     }
 
     private int totalFormHeight() {
-        int total = FORM_PADDING * 2 + sectionNavigationOffset();
+        int total = formTopPad() + FORM_PADDING;
         for (int rowIndex = 0; rowIndex < visibleRows.size(); rowIndex++) {
             final FieldRow row = visibleRows.get(rowIndex);
             if (row.widget != null) {
