@@ -53,7 +53,7 @@ final class ConfigOptionButton<T> extends AbstractWidget {
         this.onChange = onChange;
         this.beforeChange = beforeChange;
         this.modals = modals;
-        this.cycles = options.size() <= 6;
+        this.cycles = options.size() <= 3;
         this.index = Math.max(0, this.options.indexOf(current));
     }
 
