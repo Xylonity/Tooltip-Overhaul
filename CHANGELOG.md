@@ -1,6 +1,7 @@
 # 2.3.0
 - Updated config screen visuals (based off new KnightLib's config template)
 - Added 2 new effects: smoke & undersea
+- Added custom frames for Clanging Howl and Royal Variations (by mongoose_artist)
 
 # 2.2.0
 - Overlay textures can now be any size
