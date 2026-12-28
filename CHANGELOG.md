@@ -1,7 +1,9 @@
 # 2.3.0
-- Updated config screen visuals (based off new KnightLib's config template)
+- Updated some config screen visuals (based off new KnightLib's config template)
+- Config screen animations are now faster and less noisy to make the navigation less annoying
 - Added 2 new effects: smoke & undersea
 - Added custom frames for Clanging Howl and Royal Variations (by mongoose_artist)
+- Fixed config screen custom frames entry dragging not aligned properly below the mouse position
 
 # 2.2.0
 - Overlay textures can now be any size
