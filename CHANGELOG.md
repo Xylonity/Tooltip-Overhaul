@@ -1,8 +1,14 @@
 # 2.3.0
-- Updated some config screen visuals (based off new KnightLib's config template)
+- Slightly updated config screen visuals (based off new KnightLib's config template)
 - Config screen animations are now faster and less noisy to make the navigation less annoying
 - Added 2 new effects: smoke & undersea
 - Added custom frames for Clanging Howl and Royal Variations (by mongoose_artist)
+- Added undo and redo (Ctrl+Z, Ctrl+Y) to the custom frames editor, and a button to discard unsaved changes
+- Custom frames entries now show how many items, tags, mods and rarities they apply to
+- The config screens now ask before resetting every option or leaving the effect and vignette editors with unapplied changes
+- Added some missing frame effect config entry descriptions (same for vignette config entries)
+- Vignette entries can now be dragged and toggled on/off
+- Fixed vignette editor replaying the entry animation after restoring a config value
 - Fixed config screen custom frames entry dragging not aligned properly below the mouse position
 
 # 2.2.0
