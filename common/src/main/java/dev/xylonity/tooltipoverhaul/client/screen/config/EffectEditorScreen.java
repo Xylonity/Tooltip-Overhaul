@@ -9,7 +9,6 @@ import dev.xylonity.tooltipoverhaul.client.style.effect.internal.EffectSettings;
 import dev.xylonity.tooltipoverhaul.config.TooltipsConfig;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import dev.xylonity.tooltipoverhaul.config.parser.ConfigColorParser;
 import net.minecraft.client.resources.language.I18n;
@@ -102,29 +101,9 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
 
         final int x = formLeft() + 8;
         final int width = formWidth() - 22;
-        addControl(new FlatButton(x, 0, width - 54, 18, text(active.contains(selected) ? "effect_disable" : "effect_enable"), button -> {
-            syncControls();
-            if (!active.remove(selected)) {
-                active.add(selected);
-            }
-
-            saveActive();
-            buildControls();
-        }, accent, active.contains(selected)), Component.literal(effectName(selected)), "specialEffect");
-
-        FlatButton earlier = new FlatButton(x + width - 50, 0, 23, 18, Component.literal("\u2190"), button -> reorder(-1), accent);
-        FlatButton later = new FlatButton(x + width - 23, 0, 23, 18, Component.literal("\u2192"), button -> reorder(1), accent);
-
-        final int index = active.indexOf(selected);
-
-        earlier.active = index > 0;
-        later.active = index >= 0 && index < active.size() - 1;
-
-        earlier.setTooltip(Tooltip.create(text("effect_earlier")));
-        later.setTooltip(Tooltip.create(text("effect_later")));
-
-        addControl(earlier, text("effect_earlier"), "effectOrderEarlier");
-        addControl(later, text("effect_later"), "effectOrderLater");
+        addOrderedControl(new ToggleButton(active.contains(selected), accent, this::toggleSelected),
+                new OrderStepper(() -> active.indexOf(selected), active::size, text("effect_earlier"), text("effect_later"), this::reorder),
+                Component.literal(effectName(selected)), "specialEffect");
 
         if (!settings) {
             return;
@@ -240,6 +219,15 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
         draft.addProperty("specialEffect", active.isEmpty() ? "none" : String.join(", ", active));
     }
 
+    private void toggleSelected() {
+        syncControls();
+        if (!active.remove(selected)) {
+            active.add(selected);
+        }
+
+        saveActive();
+    }
+
     private void reorder(int delta) {
         syncControls();
         final int from = active.indexOf(selected);
@@ -251,7 +239,6 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
         active.remove(from);
         active.add(to, selected);
         saveActive();
-        buildControls();
     }
 
     @Override
