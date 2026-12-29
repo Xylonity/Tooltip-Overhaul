@@ -19,12 +19,18 @@ final class ToggleButton extends AbstractWidget {
     private float hoverAnimation;
     private final ConfigMotion.Spring knob = new ConfigMotion.Spring();
     private final int accent;
+    private final Runnable onChange;
 
     ToggleButton(boolean initial, int accent) {
+        this(initial, accent, () -> { });
+    }
+
+    ToggleButton(boolean initial, int accent, Runnable onChange) {
         super(0, 0, 30, 16, Component.empty());
         toggled = initial;
         knob.snap(initial ? 1f : 0f);
         this.accent = accent;
+        this.onChange = onChange;
     }
 
     boolean isToggled() {
@@ -38,6 +44,7 @@ final class ToggleButton extends AbstractWidget {
     @Override
     public void onClick(double mouseX, double mouseY) {
         toggled = !toggled;
+        onChange.run();
     }
 
     @Override
