@@ -2,6 +2,7 @@ package dev.xylonity.tooltipoverhaul.client.screen.config;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.xylonity.tooltipoverhaul.TooltipOverhaul;
 import dev.xylonity.tooltipoverhaul.client.frame.CustomFrameLoader;
@@ -14,9 +15,7 @@ import dev.xylonity.tooltipoverhaul.config.parser.ConfigColorParser;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -49,6 +48,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
     private static final int MAX_LIST_COLORS = 3;
 
     private final FrameEditorDocument document;
+    private final FrameEditorHistory history;
     private final CustomFrameSource source;
     private final JsonObject root;
     private final List<JsonObject> frameEntries;
@@ -81,6 +81,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
     private @Nullable ConfigIconButton cloneEntryButton = null;
     private @Nullable ConfigIconButton deleteEntryButton = null;
     private @Nullable ConfigIconButton libraryEntryButton = null;
+    private @Nullable FlatButton discardButton = null;
 
     private final FramePreviewPanel previewPanel = new FramePreviewPanel(accent);
 
@@ -129,7 +130,10 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         this.templateEntries = document.templates();
         this.entries = frameEntries;
         this.loadFailed = document.loadFailed();
-        this.dirty = document.hasDraft();
+        this.history = new FrameEditorHistory(document.snapshot());
+
+        updateDirty();
+
         if (TooltipsConfig.REMEMBER_LAST_PAGE && source.location().equals(rememberedSource)) {
             editingTemplates = rememberedTemplates;
             entries = editingTemplates ? templateEntries : frameEntries;
@@ -197,7 +201,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         templateEntries.add(style);
         entry.addProperty("extends", name);
 
-        markDirty();
+        markDirty(null);
         rebuildRows();
     }
 
@@ -239,6 +243,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
             return;
         }
 
+        final int from = selected;
         final JsonObject entry = entries.remove(selected);
         entries.add(target, entry);
         selected = target;
@@ -249,7 +254,9 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
         }
 
-        markDirty();
+        recordChange(from, null);
+
+        refreshPreview();
     }
 
     private static int identityIndexOf(List<JsonObject> haystack, @Nullable JsonObject needle) {
@@ -296,9 +303,78 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         refreshPreview();
     }
 
-    private void markDirty() {
-        dirty = true;
+    private void markDirty(@Nullable String field) {
+        recordChange(selected, field == null ? null : selected + "/" + field);
         refreshPreview();
+    }
+
+    private void recordChange(int selectedBefore, @Nullable String field) {
+        history.record(document.snapshot(), editingTemplates, selectedBefore, selected, field);
+        updateDirty();
+    }
+
+    private void updateDirty() {
+        dirty = document.isFileChanged();
+        if (!dirty) {
+            final String error = document.deleteDraft();
+            draftError = error == null ? "" : error;
+        }
+
+    }
+
+    private void moveThroughHistory(boolean back) {
+        applyFocused();
+
+        final FrameEditorHistory.Step step = back ? history.undo() : history.redo();
+        if (step == null) {
+            return;
+        }
+
+        document.restore(step.state());
+        updateDirty();
+
+        if (step.templates() == editingTemplates && step.selected() == selected) {
+            modals.clear();
+            rebuildRows();
+            refreshPreview();
+        }
+        else {
+            showEntry(step.templates(), step.selected());
+        }
+
+        if (entryList != null) {
+            entryList.setSelectedIndex(selected);
+        }
+
+        playClickSound();
+    }
+
+    private void showEntry(boolean templates, int index) {
+        final boolean sameList = editingTemplates == templates;
+        editingTemplates = templates;
+        entries = templates ? templateEntries : frameEntries;
+        if (!sameList) {
+            refreshEntryList(true);
+        }
+
+        select(index);
+        if (entryList != null) {
+            entryList.revealSelected();
+        }
+
+    }
+
+    private void confirmDiscard() {
+        applyFocused();
+        modals.open(new ConfirmModal(width, height, accent, Component.translatable("tooltipoverhaul.config.frames.discard_title"), Component.translatable("tooltipoverhaul.config.frames.discard_message"), Component.translatable("tooltipoverhaul.config.frames.discard"), this::discardChanges));
+    }
+
+    private void discardChanges() {
+        final int before = selected;
+        document.revertContent();
+        validationError = "";
+        select(entries.isEmpty() ? -1 : Math.max(0, selected));
+        recordChange(before, null);
     }
 
     private void refreshPreview() {
@@ -395,10 +471,11 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         entryList = createEntryList();
         entryList.revealSelected();
 
-        addCenteredFooterButtons(90,
+        discardButton = addCenteredFooterButtons(90,
                 new FooterAction(Component.translatable("tooltipoverhaul.config.frames.save"), () -> {applyFocused();save();}, true),
+                new FooterAction(Component.translatable("tooltipoverhaul.config.frames.discard"), this::confirmDiscard, false),
                 new FooterAction(Component.translatable("tooltipoverhaul.config.frames.back"), this::onClose, false)
-        );
+        ).get(1);
 
         final int manageY = listBottom() + 4;
         final int buttonWidth = Math.max(1, (listWidth() - 12) / 4);
@@ -421,11 +498,12 @@ public class FrameEditorScreen extends AbstractConfigScreen {
                 entry.add("items", new JsonArray());
             }
 
+            final int before = selected;
             entries.add(entry);
-            dirty = true;
             refreshEntryList(false);
             entryList.reveal();
             select(entries.size() - 1);
+            recordChange(before, null);
         }));
 
         cloneEntryButton = addRenderableWidget(new ConfigIconButton(listLeft() + buttonWidth + 4, manageY, buttonWidth, ConfigIconButton.Icon.COPY,
@@ -438,11 +516,12 @@ public class FrameEditorScreen extends AbstractConfigScreen {
                     copy.addProperty("name", uniqueTemplateName(entry.get("name").getAsString()));
                 }
 
+                final int before = selected;
                 entries.add(selected + 1, copy);
-                dirty = true;
                 refreshEntryList(false);
                 entryList.reveal();
                 select(selected + 1);
+                recordChange(before, null);
             }
 
         }));
@@ -450,10 +529,11 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         deleteEntryButton = addRenderableWidget(new ConfigIconButton(listLeft() + (buttonWidth + 4) * 2, manageY, buttonWidth, ConfigIconButton.Icon.TRASH,
                 Component.translatable("tooltipoverhaul.config.frames.delete"), button -> {
             if (selected >= 0 && selected < entries.size()) {
+                final int before = selected;
                 entries.remove(selected);
-                dirty = true;
                 refreshEntryList(false);
                 select(Math.min(selected, entries.size() - 1));
+                recordChange(before, null);
             }
 
         }));
@@ -505,7 +585,8 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
             @Override
             public int trailingWidth(JsonObject entry, int index) {
-                return ConfigIconButton.Icon.ALIGN.width;
+                final String count = targetCount(entry);
+                return ConfigIconButton.Icon.ALIGN.width + (count.isEmpty() ? 0 : font.width(count) + 5);
             }
 
             @Override
@@ -521,6 +602,12 @@ public class FrameEditorScreen extends AbstractConfigScreen {
             @Override
             public void renderTrailing(GuiGraphics graphics, JsonObject entry, int index, int right, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
                 ConfigIconButton.drawIcon(graphics, ConfigIconButton.Icon.ALIGN, right - ConfigIconButton.Icon.ALIGN.width, y + (rowHeight - ConfigIconButton.Icon.ALIGN.height) / 2, withAlpha(selected || hovered ? TEXT_DIM : TEXT_FAINT, alpha));
+
+                final String count = targetCount(entry);
+                if (!count.isEmpty()) {
+                    graphics.drawString(font, count, right - ConfigIconButton.Icon.ALIGN.width - 5 - font.width(count), y + (rowHeight - font.lineHeight) / 2 + 1, withAlpha(selected ? TEXT_DIM : TEXT_FAINT, alpha), false);
+                }
+
             }
 
         };
@@ -607,7 +694,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
                             }
 
-                            markDirty();
+                            markDirty(null);
                         }));
 
                     }
@@ -630,7 +717,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
                                 entry.remove("vignettes");
                             }
 
-                            markDirty();
+                            markDirty(null);
                         }));
 
                     }
@@ -655,6 +742,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
                 box.setValue(readText(entry, spec));
                 box.setResponder(value -> writeText(entry, spec, value));
                 box.setExpandable(spec.kind() != Kind.INT && spec.kind() != Kind.FLOAT);
+                box.setValidator(raw -> isReadable(spec.kind(), raw.trim()));
                 box.showEmptyHint();
                 this.widget = box;
             }
@@ -814,6 +902,27 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         return options[0];
     }
 
+    private static boolean isReadable(Kind kind, String value) {
+        if (value.isEmpty() || kind != Kind.INT && kind != Kind.FLOAT) {
+            return true;
+        }
+
+        try {
+            if (kind == Kind.INT) {
+                Integer.parseInt(value);
+            }
+            else {
+                Float.parseFloat(value);
+            }
+
+            return true;
+        }
+        catch (NumberFormatException ignored) {
+            return false;
+        }
+
+    }
+
     private void writeChoice(JsonObject entry, FieldSpec spec, String value) {
         if ("inherit".equals(value)) {
             entry.remove(spec.key());
@@ -825,7 +934,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
             entry.addProperty(spec.key(), value);
         }
 
-        markDirty();
+        markDirty(null);
         refreshInheritedText();
     }
 
@@ -851,7 +960,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
 
         if (value.isEmpty()) {
             entry.remove(spec.key());
-            markDirty();
+            markDirty(spec.key());
             return;
         }
 
@@ -913,7 +1022,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
             default -> entry.addProperty(spec.key(), raw);
         }
 
-        markDirty();
+        markDirty(spec.key());
     }
 
     private void rebuildRows() {
@@ -1017,6 +1126,10 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         restoreGuiRenderState(graphics);
         clampPanelWidths();
         layoutEntryButtons();
+        if (discardButton != null) {
+            discardButton.active = dirty;
+        }
+
         final String sourceLabel = source.primary() ? I18n.get("tooltipoverhaul.config.frames.subtitle") : source.location().toString();
         renderScreenShell(graphics, sourceLabel);
 
@@ -1092,6 +1205,27 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         }
 
         return I18n.get("tooltipoverhaul.config.frames.entry", index + 1);
+    }
+
+    /// How many items, tags and such the entry appplies to
+    private String targetCount(JsonObject entry) {
+        if (listWidth() < 120) {
+            return "";
+        }
+
+        int count = 0;
+        for (String key : List.of("items", "tags", "namespace", "rarity")) {
+            final JsonElement value = entry.get(key);
+            if (value != null && value.isJsonArray()) {
+                count += value.getAsJsonArray().size();
+            }
+            else if (value != null && value.isJsonPrimitive() && !value.getAsString().isBlank()) {
+                count++;
+            }
+
+        }
+
+        return count == 0 ? "" : "+" + count;
     }
 
     private void renderForm(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
@@ -1212,7 +1346,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
             options.setCurrent("inherit");
         }
 
-        markDirty();
+        markDirty(null);
         refreshInheritedText();
     }
 
@@ -1548,6 +1682,15 @@ public class FrameEditorScreen extends AbstractConfigScreen {
             return true;
         }
 
+        if (hasControlDown() && !hasAltDown()) {
+            final int letter = printedKey(key, scancode);
+            if (letter == GLFW.GLFW_KEY_Z || letter == GLFW.GLFW_KEY_Y) {
+                moveThroughHistory(letter == GLFW.GLFW_KEY_Z && !hasShiftDown());
+                return true;
+            }
+
+        }
+
         if (hasAltDown() && (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN)) {
             moveEntry(selected + (key == GLFW.GLFW_KEY_UP ? -1 : 1));
             rebuildRows();
@@ -1578,6 +1721,12 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         }
 
         return super.handleKeyPressed(key, scancode, modifiers);
+    }
+
+    private static int printedKey(int key, int scancode) {
+        final String name = GLFW.glfwGetKeyName(key, scancode);
+        final char letter = name != null && name.length() == 1 ? Character.toUpperCase(name.charAt(0)) : 0;
+        return letter >= GLFW.GLFW_KEY_A && letter <= GLFW.GLFW_KEY_Z ? letter : key;
     }
 
     private void applySection(@Nullable String section) {
