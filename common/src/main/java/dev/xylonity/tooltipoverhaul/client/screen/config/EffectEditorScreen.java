@@ -34,6 +34,11 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
     private final List<String> active = new ArrayList<>();
     private final ConfigSlider[] sliders = new ConfigSlider[SETTINGS.length + PARAMETERS.length];
     private final float[] previous = new float[sliders.length];
+
+    /// Values the effect has when the entry sets nothing for it
+    private final float[] inherited = new float[sliders.length];
+    private int[] inheritedPalette;
+
     private String selected = EffectCatalog.IDS.get(0);
     private boolean combined;
     private int[] palette;
@@ -96,8 +101,13 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
         clearControls();
         Arrays.fill(sliders, null);
 
-        EffectSettings values = EffectSettings.parse(FrameTemplates.resolve(root, draft)).forEffect(selected, false);
-        palette = values.colors().isEmpty() ? EffectCatalog.palette(selected) : values.colors().stream().mapToInt(Integer::intValue).toArray();
+        final JsonObject bare = draft.deepCopy();
+        removeSettings(bare);
+
+        final EffectSettings values = resolveSettings(draft);
+        final EffectSettings base = resolveSettings(bare);
+        palette = paletteOf(values);
+        inheritedPalette = paletteOf(base);
 
         final int x = formLeft() + 8;
         final int width = formWidth() - 22;
@@ -110,6 +120,7 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
         }
 
         final float[] initial = {values.speed(), values.intensity(), values.density()};
+        final float[] baseInitial = {base.speed(), base.intensity(), base.density()};
         final float[] maximum = {EffectSettings.MAX_SPEED, 1, EffectSettings.MAX_DENSITY};
         for (int i = 0; i < sliders.length; i++) {
             final EffectParameter parameter = i < SETTINGS.length ? null : PARAMETERS[i - SETTINGS.length];
@@ -118,6 +129,7 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
             }
 
             previous[i] = parameter == null ? initial[i] : values.value(parameter);
+            inherited[i] = parameter == null ? baseInitial[i] : base.value(parameter);
             sliders[i] = new ConfigSlider(x + width / 2, 0, width / 2, 18, parameter == null ? 0 : parameter.minimum(),
                     parameter == null ? maximum[i] : parameter.maximum(), previous[i], parameter != null && parameter.integer(), accent);
 
@@ -126,10 +138,9 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
             final String descriptionKey = "tooltipoverhaul.config.frames.effect_" + key + ".desc";
 
             final int slot = i;
-            final float fallback = parameter == null ? 1f : parameter.defaultValue();
             addControl(sliders[i], text("effect_" + key),
                     I18n.exists(descriptionKey) ? I18n.get(descriptionKey) : "",
-                    "effectSettings." + selected + "." + key, () -> sliders[slot].differsFrom(fallback), () -> {sliders[slot].setValueRaw(fallback);syncControls();
+                    "effectSettings." + selected + "." + key, () -> sliders[slot].differsFrom(inherited[slot]), () -> {sliders[slot].setValueRaw(inherited[slot]);syncControls();
             });
 
         }
@@ -157,10 +168,10 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
                     colorBox.setValue(formatHex(0xFF000000 | palette[channel], false));
                 }));
 
-            }, () -> palette[channel] != EffectCatalog.palette(selected)[channel], () -> {
+            }, () -> palette[channel] != inheritedPalette[channel], () -> {
 
                 syncControls();
-                palette[channel] = EffectCatalog.palette(selected)[channel];
+                palette[channel] = inheritedPalette[channel];
                 writePalette();
                 colorBox.setValue(formatHex(0xFF000000 | palette[channel], false));
             });
@@ -168,14 +179,7 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
         }
 
         addControl(new FlatButton(x, 0, width, 18, text("effect_inherit"), button -> {
-            if (draft.has("effectSettings")) {
-                draft.getAsJsonObject("effectSettings").remove(selected);
-                if (draft.getAsJsonObject("effectSettings").size() == 0) {
-                    draft.remove("effectSettings");
-                }
-
-            }
-
+            removeSettings(draft);
             refreshControls();
         }, accent), text("effect_inherit"), text("effect_inherit.desc").getString(), "effectSettings." + selected);
 
@@ -186,11 +190,8 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
     }
 
     private void writePalette() {
-        if (Arrays.equals(palette, EffectCatalog.palette(selected))) {
-            if (draft.has("effectSettings") && draft.getAsJsonObject("effectSettings").has(selected)) {
-                effectValues().remove("colors");
-            }
-
+        if (Arrays.equals(palette, inheritedPalette)) {
+            removeSetting("colors");
             return;
         }
 
@@ -208,11 +209,60 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
         }
 
         final JsonObject settings = draft.getAsJsonObject("effectSettings");
-        if (!settings.has(selected)) {
-            settings.add(selected, new JsonObject());
+        final String key = settingsKey(draft);
+        if (!settings.has(key)) {
+            settings.add(key, new JsonObject());
         }
 
-        return settings.getAsJsonObject(selected);
+        return settings.getAsJsonObject(key);
+    }
+
+    private String settingsKey(JsonObject entry) {
+        //the entry may still use an old name of the effect
+        if (entry.has("effectSettings")) {
+            for (final String key : entry.getAsJsonObject("effectSettings").keySet()) {
+                if (EffectCatalog.canonical(key).equals(selected)) {
+                    return key;
+                }
+
+            }
+
+        }
+
+        return selected;
+    }
+
+    private void removeSettings(JsonObject entry) {
+        if (!entry.has("effectSettings")) {
+            return;
+        }
+
+        final JsonObject settings = entry.getAsJsonObject("effectSettings");
+        settings.remove(settingsKey(entry));
+        if (settings.size() == 0) {
+            entry.remove("effectSettings");
+        }
+
+    }
+
+    private void removeSetting(String key) {
+        if (!draft.has("effectSettings") || !draft.getAsJsonObject("effectSettings").has(settingsKey(draft))) {
+            return;
+        }
+
+        effectValues().remove(key);
+        if (effectValues().size() == 0) {
+            removeSettings(draft);
+        }
+
+    }
+
+    private EffectSettings resolveSettings(JsonObject entry) {
+        return EffectSettings.parse(FrameTemplates.resolve(root, entry)).forEffect(selected, false);
+    }
+
+    private int[] paletteOf(EffectSettings values) {
+        return values.colors().isEmpty() ? EffectCatalog.palette(selected) : values.colors().stream().mapToInt(Integer::intValue).toArray();
     }
 
     private void saveActive() {
@@ -254,7 +304,13 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
             }
 
             previous[i] = value;
-            effectValues().addProperty(settingKey(i), value);
+            if (sliders[i].differsFrom(inherited[i])) {
+                effectValues().addProperty(settingKey(i), value);
+            }
+            else {
+                removeSetting(settingKey(i));
+            }
+
         }
 
     }
