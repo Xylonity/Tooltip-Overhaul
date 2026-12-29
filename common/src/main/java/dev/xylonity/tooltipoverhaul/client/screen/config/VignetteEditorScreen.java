@@ -129,12 +129,12 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
                 commitControls();
                 VignetteEntry old = entries.get(selected);
                 replace(new VignetteEntry(value, old.position(), old.color(), old.radius(), old.extraPositionX(), old.extraPositionY()));
-            }), text("vignette_type"), "vignettes[" + selected + "].type", () -> resetField(0));
+            }), text("vignette_type"), description("type"), "vignettes[" + selected + "].type", () -> resetField(0));
             addControl(choiceButton(fieldX, width / 2, VignetteEntry.POSITIONS, entry.position(), value -> {
                 commitControls();
                 VignetteEntry old = entries.get(selected);
                 replace(new VignetteEntry(old.type(), value, old.color(), old.radius(), old.extraPositionX(), old.extraPositionY()));
-            }), text("vignette_position"), "vignettes[" + selected + "].position", () -> resetField(1));
+            }), text("vignette_position"), description("position"), "vignettes[" + selected + "].position", () -> resetField(1));
             final StyledEditBox colorBox = new StyledEditBox(font, fieldX, 0, width / 2, 18, Component.empty(), accent);
             colorBox.setValue(formatHex(entry.color(), true));
             colorBox.setResponder(value -> {
@@ -145,7 +145,7 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
                 VignetteEntry old = entries.get(selected);
                 replace(new VignetteEntry(old.type(), old.position(), ConfigColorParser.parseColor(value), old.radius(), old.extraPositionX(), old.extraPositionY()));
             });
-            addColorControl(colorBox, text("vignette_color"), "vignettes[" + selected + "].color", () -> entries.get(selected).color(), anchor -> {
+            addColorControl(colorBox, text("vignette_color"), description("color"), "vignettes[" + selected + "].color", () -> entries.get(selected).color(), anchor -> {
                 commitControls();
                 modals.open(new ColorLevelPicker(anchor, accent, entries.get(selected).color(), true, true, color -> {
                     VignetteEntry old = entries.get(selected);
@@ -163,7 +163,7 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
                 final String[] labels = {"radius", "offset_x", "offset_y"};
                 final String[] keys = {"radius", "extraPositionX", "extraPositionY"};
                 final int field = 3 + i;
-                addControl(sliders[i], text("vignette_" + labels[i]), "vignettes[" + selected + "]." + keys[i], () -> resetField(field));
+                addControl(sliders[i], text("vignette_" + labels[i]), description(labels[i]), "vignettes[" + selected + "]." + keys[i], () -> resetField(field));
             }
 
         }
@@ -173,8 +173,12 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
             readEntries();
             buildControls();
             refreshNavigation();
-        }, accent), text("vignette_inherit"), "vignettes");
+        }, accent), text("vignette_inherit"), description("inherit"), "vignettes");
 
+    }
+
+    private static String description(String key) {
+        return text("vignette_" + key + ".desc").getString();
     }
 
     private void resetField(int field) {
@@ -232,25 +236,32 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
     }
 
     @Override
+    protected Component navigationTitle() {
+        return Component.translatable("tooltipoverhaul.config.frames.vignettes_active", entries.size());
+    }
+
+    @Override
     protected Component entryLabel(int index) {
+        return text("option." + entries.get(index).type());
+    }
+
+    @Override
+    protected String entryDetail(int index) {
+        return Integer.toString(index + 1);
+    }
+
+    @Override
+    protected void renderEntryIcon(GuiGraphics graphics, int index, int x, int y, int alpha) {
         final VignetteEntry entry = entries.get(index);
-        return Component.literal((index + 1) + ". " + text("option." + entry.type()).getString());
-    }
+        frame(graphics, x + 1, y + 1, x + 15, y + 15, withAlpha(FIELD, alpha), withAlpha(FIELD_BORDER_HOVER, alpha), 1);
 
-    @Override
-    protected Component entryDescription(int index) {
-        return text("option." + entries.get(index).position());
-    }
+        final int anchor = VignetteEntry.POSITIONS.indexOf(entry.position());
+        if (anchor >= 0) {
+            final int cellX = x + 2 + anchor % 3 * 4;
+            final int cellY = y + 2 + anchor / 3 * 4;
+            graphics.fill(cellX, cellY, cellX + 4, cellY + 4, withAlpha(entry.color(), alpha));
+        }
 
-    @Override
-    protected int entryLeadingWidth(int index) {
-        return 14;
-    }
-
-    @Override
-    protected void renderEntryLeading(GuiGraphics graphics, int index, int x, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
-        final int top = y + (rowHeight - 10) / 2;
-        frame(graphics, x, top, x + 10, top + 10, withAlpha(entries.get(index).color(), alpha), withAlpha(FIELD_BORDER_HOVER, alpha), 1);
     }
 
     @Override
