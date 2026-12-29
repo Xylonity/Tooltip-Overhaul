@@ -139,6 +139,10 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
         ;;
     }
 
+    protected boolean entryFaded(int index) {
+        return false;
+    }
+
     protected Component navigationTitle() {
         return Component.empty();
     }
@@ -184,6 +188,11 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
             @Override
             public boolean draggable() {
                 return canReorder();
+            }
+
+            @Override
+            public boolean faded(Integer item, int index) {
+                return entryFaded(index);
             }
 
             @Override
@@ -250,6 +259,12 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
 
     protected static boolean isHexColor(String raw) {
         return raw != null && raw.trim().matches("(?i)(#|0x)[0-9a-f]{6}([0-9a-f]{2})?");
+    }
+
+    protected final void refreshControls() {
+        final long revealedAt = controlRevealAt;
+        buildControls();
+        controlRevealAt = revealedAt;
     }
 
     protected final void clearControls() {

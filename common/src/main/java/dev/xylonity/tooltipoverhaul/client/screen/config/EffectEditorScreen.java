@@ -176,7 +176,7 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
 
             }
 
-            buildControls();
+            refreshControls();
         }, accent), text("effect_inherit"), text("effect_inherit.desc").getString(), "effectSettings." + selected);
 
     }

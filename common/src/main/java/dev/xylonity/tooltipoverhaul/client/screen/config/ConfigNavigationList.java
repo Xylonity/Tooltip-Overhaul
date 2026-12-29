@@ -397,14 +397,16 @@ class ConfigNavigationList<T> extends AbstractWidget {
         final int leading = adapter.leadingWidth(item, index);
         final int trailing = adapter.trailingWidth(item, index);
 
-        adapter.renderLeading(graphics, item, index, left + 6, top, size, alpha, isSelected, hovered);
+        final int contentAlpha = adapter.faded(item, index) ? (int) (alpha * 0.45f) : alpha;
+
+        adapter.renderLeading(graphics, item, index, left + 6, top, size, contentAlpha, isSelected, hovered);
         adapter.renderTrailing(graphics, item, index, right - 5, top, size, alpha, isSelected, hovered);
 
         final Font font = Minecraft.getInstance().font;
         final int labelX = left + 6 + leading;
         final int labelRight = right - (trailing > 0 ? 8 + trailing : 6);
         final int labelWidth = Math.max(4, labelRight - labelX);
-        final int labelColor = withAlpha(mixRgb(mixRgb(TEXT_DIM, TEXT_SOFT, lit), TEXT, select), alpha);
+        final int labelColor = withAlpha(mixRgb(mixRgb(TEXT_DIM, TEXT_SOFT, lit), TEXT, select), contentAlpha);
         final Component label = adapter.label(item, index);
         final String description = adapter.description(item, index).getString();
         if (!description.isEmpty()) {
@@ -557,6 +559,11 @@ class ConfigNavigationList<T> extends AbstractWidget {
         }
 
         default boolean wrapLabel(T item, int index) {
+            return false;
+        }
+
+        /// Turned off entries
+        default boolean faded(T item, int index) {
             return false;
         }
 

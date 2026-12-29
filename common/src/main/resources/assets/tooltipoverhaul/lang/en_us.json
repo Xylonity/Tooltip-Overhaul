@@ -541,6 +541,8 @@
   "tooltipoverhaul.config.frames.vignette_solo": "Preview: selected vignette",
   "tooltipoverhaul.config.frames.vignette_inherit": "Inherit vignettes",
   "tooltipoverhaul.config.frames.vignette_inherit.desc": "Removes the vignettes of this entry and uses the ones from its template, if there are any.",
+  "tooltipoverhaul.config.frames.vignette_enabled": "Enabled",
+  "tooltipoverhaul.config.frames.vignette_enabled.desc": "A disabled vignette stays in the list, but is not visible.",
   "tooltipoverhaul.config.frames.vignette_type": "Shape",
   "tooltipoverhaul.config.frames.vignette_type.desc": "Figure the color is painted with.",
   "tooltipoverhaul.config.frames.vignette_position": "Anchor",

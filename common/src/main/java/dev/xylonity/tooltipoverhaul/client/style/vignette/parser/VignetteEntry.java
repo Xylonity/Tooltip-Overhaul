@@ -12,16 +12,39 @@ public record VignetteEntry(
         int color,
         float radius,
         int extraPositionX,
-        int extraPositionY
+        int extraPositionY,
+        boolean enabled
 ) {
 
     private static final int valueAmount = 6;
+
+    private static final String DISABLED = "disabled";
 
     public static final List<String> TYPES = List.of("circular", "hole", "ellipse", "diamond", "ring", "linear");
     public static final List<String> POSITIONS = List.of("top_left", "top_middle", "top_right", "left", "middle", "right", "bottom_left", "bottom_middle", "bottom_right");
 
     public String serialize() {
-        return String.format(Locale.ROOT, "(%s, %s, #%08X, %s, %d, %d)", type, position, color, Float.toString(radius), extraPositionX, extraPositionY);
+        return String.format(Locale.ROOT, "(%s, %s, #%08X, %s, %d, %d%s)", type, position, color, Float.toString(radius), extraPositionX, extraPositionY, enabled ? "" : ", " + DISABLED);
+    }
+
+    public VignetteEntry withType(String type) {
+        return new VignetteEntry(type, position, color, radius, extraPositionX, extraPositionY, enabled);
+    }
+
+    public VignetteEntry withPosition(String position) {
+        return new VignetteEntry(type, position, color, radius, extraPositionX, extraPositionY, enabled);
+    }
+
+    public VignetteEntry withColor(int color) {
+        return new VignetteEntry(type, position, color, radius, extraPositionX, extraPositionY, enabled);
+    }
+
+    public VignetteEntry withSize(float radius, int extraPositionX, int extraPositionY) {
+        return new VignetteEntry(type, position, color, radius, extraPositionX, extraPositionY, enabled);
+    }
+
+    public VignetteEntry withEnabled(boolean enabled) {
+        return new VignetteEntry(type, position, color, radius, extraPositionX, extraPositionY, enabled);
     }
 
     public static final class Parser {
@@ -41,7 +64,8 @@ public record VignetteEntry(
                 }
 
                 final String[] parts = sanitized.split("\\s*,\\s*");
-                if (parts.length != valueAmount) {
+                final boolean enabled = parts.length != valueAmount + 1 || !parts[valueAmount].equalsIgnoreCase(DISABLED);
+                if (parts.length != valueAmount && enabled) {
                     continue;
                 }
 
@@ -71,7 +95,7 @@ public record VignetteEntry(
                     continue;
                 }
 
-                vignetteEntries.add(new VignetteEntry(type, position, color, radius, extraPositionX, extraPositionY));
+                vignetteEntries.add(new VignetteEntry(type, position, color, radius, extraPositionX, extraPositionY, enabled));
 
             }
 

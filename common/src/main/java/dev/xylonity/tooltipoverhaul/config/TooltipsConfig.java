@@ -402,7 +402,7 @@ public final class TooltipsConfig {
                     "linear it is the edge the fade starts from (top_*, bottom_*, left, right; middle fades top and bottom). color = " +
                     "ARGB hex in #AARRGGBB. radius = relative size factor (e.g. radius 0.4); for linear, the fade depth as a fraction " +
                     "of the panel. extraPositionX / extraPositionY = additional offset as a percentage of the tooltip height / width, " +
-                    "respectively."
+                    "respectively. An optional seventh value, disabled, keeps the vignette without drawing it."
     )
     public static String VIGNETTES = "";
 

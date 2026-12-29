@@ -26,7 +26,7 @@ import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.withAlpha;
  */
 public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
 
-    private static final VignetteEntry DEFAULT_ENTRY = new VignetteEntry("circular", "top_left", 0x803B82F6, 0.75f, 0, 0);
+    private static final VignetteEntry DEFAULT_ENTRY = new VignetteEntry("circular", "top_left", 0x803B82F6, 0.75f, 0, 0, true);
 
     private final List<VignetteEntry> entries = new ArrayList<>();
     private final ConfigSlider[] sliders = new ConfigSlider[3];
@@ -125,16 +125,28 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
         final int fieldX = x + width / 2;
         if (selected >= 0) {
             VignetteEntry entry = entries.get(selected);
-            addControl(choiceButton(fieldX, width / 2, VignetteEntry.TYPES, entry.type(), value -> {
+            addControl(new ToggleButton(entry.enabled(), accent, this::toggleSelected), text("vignette_enabled"), description("enabled"), "vignettes[" + selected + "].enabled");
+
+            final ConfigOptionButton<String> typeButton = choiceButton(fieldX, width / 2, VignetteEntry.TYPES, entry.type(), value -> {
                 commitControls();
-                VignetteEntry old = entries.get(selected);
-                replace(new VignetteEntry(value, old.position(), old.color(), old.radius(), old.extraPositionX(), old.extraPositionY()));
-            }), text("vignette_type"), description("type"), "vignettes[" + selected + "].type", () -> resetField(0));
-            addControl(choiceButton(fieldX, width / 2, VignetteEntry.POSITIONS, entry.position(), value -> {
+                replace(entries.get(selected).withType(value));
+            });
+            addControl(typeButton, text("vignette_type"), description("type"), "vignettes[" + selected + "].type", () -> {
                 commitControls();
-                VignetteEntry old = entries.get(selected);
-                replace(new VignetteEntry(old.type(), value, old.color(), old.radius(), old.extraPositionX(), old.extraPositionY()));
-            }), text("vignette_position"), description("position"), "vignettes[" + selected + "].position", () -> resetField(1));
+                replace(entries.get(selected).withType(DEFAULT_ENTRY.type()));
+                typeButton.setCurrent(DEFAULT_ENTRY.type());
+            });
+
+            final ConfigOptionButton<String> positionButton = choiceButton(fieldX, width / 2, VignetteEntry.POSITIONS, entry.position(), value -> {
+                commitControls();
+                replace(entries.get(selected).withPosition(value));
+            });
+            addControl(positionButton, text("vignette_position"), description("position"), "vignettes[" + selected + "].position", () -> {
+                commitControls();
+                replace(entries.get(selected).withPosition(DEFAULT_ENTRY.position()));
+                positionButton.setCurrent(DEFAULT_ENTRY.position());
+            });
+
             final StyledEditBox colorBox = new StyledEditBox(font, fieldX, 0, width / 2, 18, Component.empty(), accent);
             colorBox.setValue(formatHex(entry.color(), true));
             colorBox.setResponder(value -> {
@@ -142,19 +154,21 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
                     return;
                 }
 
-                VignetteEntry old = entries.get(selected);
-                replace(new VignetteEntry(old.type(), old.position(), ConfigColorParser.parseColor(value), old.radius(), old.extraPositionX(), old.extraPositionY()));
+                replace(entries.get(selected).withColor(ConfigColorParser.parseColor(value)));
             });
             addColorControl(colorBox, text("vignette_color"), description("color"), "vignettes[" + selected + "].color", () -> entries.get(selected).color(), anchor -> {
                 commitControls();
                 modals.open(new ColorLevelPicker(anchor, accent, entries.get(selected).color(), true, true, color -> {
-                    VignetteEntry old = entries.get(selected);
-                    replace(new VignetteEntry(old.type(), old.position(), color, old.radius(), old.extraPositionX(), old.extraPositionY()));
+                    replace(entries.get(selected).withColor(color));
                     colorBox.setValue(formatHex(color, true));
                 }));
-            }, () -> resetField(2));
+            }, () -> {
+                commitControls();
+                colorBox.setValue(formatHex(DEFAULT_ENTRY.color(), true));
+            });
 
             final float[] values = {entry.radius(), entry.extraPositionX(), entry.extraPositionY()};
+            final float[] fallback = {DEFAULT_ENTRY.radius(), DEFAULT_ENTRY.extraPositionX(), DEFAULT_ENTRY.extraPositionY()};
             final float[] minimum = {0, -200, -200};
             final float[] maximum = {3, 200, 200};
             for (int i = 0; i < sliders.length; i++) {
@@ -162,8 +176,12 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
                 sliders[i] = new ConfigSlider(fieldX, 0, width / 2, 18, Math.min(minimum[i], values[i]), Math.max(maximum[i], values[i]), values[i], i > 0, accent);
                 final String[] labels = {"radius", "offset_x", "offset_y"};
                 final String[] keys = {"radius", "extraPositionX", "extraPositionY"};
-                final int field = 3 + i;
-                addControl(sliders[i], text("vignette_" + labels[i]), description(labels[i]), "vignettes[" + selected + "]." + keys[i], () -> resetField(field));
+                final int slot = i;
+                addControl(sliders[i], text("vignette_" + labels[i]), description(labels[i]), "vignettes[" + selected + "]." + keys[i], () -> {
+                    commitControls();
+                    sliders[slot].setValueRaw(fallback[slot]);
+                    syncControls();
+                });
             }
 
         }
@@ -181,19 +199,9 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
         return text("vignette_" + key + ".desc").getString();
     }
 
-    private void resetField(int field) {
-        if (selected < 0) {
-            return;
-        }
-
+    private void toggleSelected() {
         commitControls();
-        VignetteEntry old = entries.get(selected);
-        final VignetteEntry fresh = DEFAULT_ENTRY;
-        replace(new VignetteEntry(field == 0 ? fresh.type() : old.type(), field == 1 ? fresh.position() : old.position(),
-                field == 2 ? fresh.color() : old.color(), field == 3 ? fresh.radius() : old.radius(),
-                field == 4 ? fresh.extraPositionX() : old.extraPositionX(), field == 5 ? fresh.extraPositionY() : old.extraPositionY()));
-        buildControls();
-        refreshNavigation();
+        replace(entries.get(selected).withEnabled(!entries.get(selected).enabled()));
     }
 
     private void saveEntries() {
@@ -226,8 +234,7 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
         previous[0] = radius;
         previous[1] = x;
         previous[2] = y;
-        final VignetteEntry old = entries.get(selected);
-        replace(new VignetteEntry(old.type(), old.position(), old.color(), radius, Math.round(x), Math.round(y)));
+        replace(entries.get(selected).withSize(radius, Math.round(x), Math.round(y)));
     }
 
     @Override
@@ -237,7 +244,8 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
 
     @Override
     protected Component navigationTitle() {
-        return Component.translatable("tooltipoverhaul.config.frames.vignettes_active", entries.size());
+        final long enabled = entries.stream().filter(VignetteEntry::enabled).count();
+        return Component.translatable("tooltipoverhaul.config.frames.vignettes_active", enabled == entries.size() ? enabled : enabled + " / " + entries.size());
     }
 
     @Override
@@ -247,7 +255,11 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
 
     @Override
     protected String entryDetail(int index) {
-        return listWidth() < 120 ? "" : Integer.toString(index + 1);
+        if (listWidth() < 120 || !entries.get(index).enabled()) {
+            return "";
+        }
+
+        return Long.toString(entries.subList(0, index + 1).stream().filter(VignetteEntry::enabled).count());
     }
 
     @Override
@@ -256,11 +268,16 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
     }
 
     @Override
+    protected boolean entryFaded(int index) {
+        return !entries.get(index).enabled();
+    }
+
+    @Override
     protected void moveEntry(int from, int target) {
         entries.add(target, entries.remove(from));
         selected = target;
         saveEntries();
-        buildControls();
+        refreshControls();
     }
 
     @Override
@@ -288,7 +305,7 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
     protected void configurePreview(JsonObject previewEntry) {
         if (!combined && selected >= 0) {
             final JsonArray array = new JsonArray();
-            array.add(entries.get(selected).serialize());
+            array.add(entries.get(selected).withEnabled(true).serialize());
             previewEntry.add("vignettes", array);
         }
 
