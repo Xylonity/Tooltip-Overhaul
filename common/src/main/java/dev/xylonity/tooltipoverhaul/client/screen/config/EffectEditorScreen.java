@@ -49,7 +49,7 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
     }
 
     private EffectEditorScreen(Screen parent, JsonObject root, JsonObject entry, ItemStack sample, int accent, Consumer<JsonObject> apply, boolean settings) {
-        super(text("effect_editor"), parent, root, entry, sample, accent, apply);
+        super(text("effect_title"), parent, root, entry, sample, accent, apply);
         this.settings = settings;
         final JsonObject resolved = FrameTemplates.resolve(this.root, this.draft);
         String effects = resolved.has("specialEffect") ? resolved.get("specialEffect").getAsString() : TooltipsConfig.EFFECTS;
@@ -144,21 +144,13 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
 
             final String key = settingKey(i);
             sliders[i].setMessage(text("effect_" + key));
-            String camelKey = parameter != null ? "effectSettings." + selected + "." + key : switch (i) {
-                case 0 -> "effectSpeed";
-                case 1 -> "effectIntensity";
-                default -> "effectDensity";
-            };
-
-            final String descriptionKey = parameter == null
-                    ? "tooltipoverhaul.config.frames.field." + camelKey + ".desc"
-                    : "tooltipoverhaul.config.frames.effect_" + key + ".desc";
+            final String descriptionKey = "tooltipoverhaul.config.frames.effect_" + key + ".desc";
 
             final int slot = i;
             final float fallback = parameter == null ? 1f : parameter.defaultValue();
             addControl(sliders[i], text("effect_" + key),
                     I18n.exists(descriptionKey) ? I18n.get(descriptionKey) : "",
-                    camelKey, () -> {sliders[slot].setValueRaw(fallback);syncControls();
+                    "effectSettings." + selected + "." + key, () -> {sliders[slot].setValueRaw(fallback);syncControls();
             });
 
         }
