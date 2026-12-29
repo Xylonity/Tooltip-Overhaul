@@ -131,7 +131,7 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
                 commitControls();
                 replace(entries.get(selected).withType(value));
             });
-            addControl(typeButton, text("vignette_type"), description("type"), "vignettes[" + selected + "].type", () -> {
+            addControl(typeButton, text("vignette_type"), description("type"), "vignettes[" + selected + "].type", () -> !entries.get(selected).type().equals(DEFAULT_ENTRY.type()), () -> {
                 commitControls();
                 replace(entries.get(selected).withType(DEFAULT_ENTRY.type()));
                 typeButton.setCurrent(DEFAULT_ENTRY.type());
@@ -141,7 +141,7 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
                 commitControls();
                 replace(entries.get(selected).withPosition(value));
             });
-            addControl(positionButton, text("vignette_position"), description("position"), "vignettes[" + selected + "].position", () -> {
+            addControl(positionButton, text("vignette_position"), description("position"), "vignettes[" + selected + "].position", () -> !entries.get(selected).position().equals(DEFAULT_ENTRY.position()), () -> {
                 commitControls();
                 replace(entries.get(selected).withPosition(DEFAULT_ENTRY.position()));
                 positionButton.setCurrent(DEFAULT_ENTRY.position());
@@ -162,7 +162,7 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
                     replace(entries.get(selected).withColor(color));
                     colorBox.setValue(formatHex(color, true));
                 }));
-            }, () -> {
+            }, () -> entries.get(selected).color() != DEFAULT_ENTRY.color(), () -> {
                 commitControls();
                 colorBox.setValue(formatHex(DEFAULT_ENTRY.color(), true));
             });
@@ -177,7 +177,7 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
                 final String[] labels = {"radius", "offset_x", "offset_y"};
                 final String[] keys = {"radius", "extraPositionX", "extraPositionY"};
                 final int slot = i;
-                addControl(sliders[i], text("vignette_" + labels[i]), description(labels[i]), "vignettes[" + selected + "]." + keys[i], () -> {
+                addControl(sliders[i], text("vignette_" + labels[i]), description(labels[i]), "vignettes[" + selected + "]." + keys[i], () -> sliders[slot].differsFrom(fallback[slot]), () -> {
                     commitControls();
                     sliders[slot].setValueRaw(fallback[slot]);
                     syncControls();

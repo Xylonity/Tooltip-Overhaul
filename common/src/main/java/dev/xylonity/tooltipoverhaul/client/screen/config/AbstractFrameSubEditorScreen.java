@@ -15,6 +15,7 @@ import javax.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 
@@ -234,17 +235,17 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
     }
 
     protected final void addControl(AbstractWidget widget, Component label, String description, String key) {
-        addControl(widget, label, description, key, null);
+        addControl(widget, label, description, key, () -> false, () -> { });
     }
 
-    protected final void addControl(AbstractWidget widget, Component label, String description, String key, @Nullable Runnable reset) {
+    protected final void addControl(AbstractWidget widget, Component label, String description, String key, BooleanSupplier changed, Runnable reset) {
         controls.add(widget);
-        controlRows.add(new SubEditorFormEntry(label, description, widget, key, reset));
+        controlRows.add(new SubEditorFormEntry(label, description, widget, key, changed, reset));
     }
 
-    protected final void addColorControl(StyledEditBox box, Component label, String description, String key, IntSupplier color, Consumer<ConfigPopup.Anchor> openPicker, @Nullable Runnable reset) {
+    protected final void addColorControl(StyledEditBox box, Component label, String description, String key, IntSupplier color, Consumer<ConfigPopup.Anchor> openPicker, BooleanSupplier changed, Runnable reset) {
         controls.add(box);
-        SubEditorFormEntry entry = new SubEditorFormEntry(label, description, box, key, reset);
+        SubEditorFormEntry entry = new SubEditorFormEntry(label, description, box, key, changed, reset);
         entry.swatchColor = color;
         entry.swatchOpen = openPicker;
         controlRows.add(entry);
@@ -252,7 +253,7 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
 
     protected final void addOrderedControl(AbstractWidget widget, OrderStepper stepper, Component label, String key) {
         controls.add(widget);
-        SubEditorFormEntry entry = new SubEditorFormEntry(label, "", widget, key, null);
+        SubEditorFormEntry entry = new SubEditorFormEntry(label, "", widget, key, () -> false, () -> { });
         entry.stepper = stepper;
         controlRows.add(entry);
     }
@@ -276,7 +277,8 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
 
     private final class SubEditorFormEntry extends ConfigFormEntry {
 
-        private final @Nullable Runnable reset;
+        private final BooleanSupplier changed;
+        private final Runnable reset;
         @Nullable IntSupplier swatchColor;
         @Nullable Consumer<ConfigPopup.Anchor> swatchOpen;
         @Nullable OrderStepper stepper;
@@ -284,14 +286,15 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
         private int swatchX;
         private int swatchY = -1000;
 
-        SubEditorFormEntry(Component label, String description, AbstractWidget widget, String key, @Nullable Runnable reset) {
+        SubEditorFormEntry(Component label, String description, AbstractWidget widget, String key, BooleanSupplier changed, Runnable reset) {
             super(label, description, widget, key, AbstractFrameSubEditorScreen.this.accent);
+            this.changed = changed;
             this.reset = reset;
         }
 
         @Override
         protected boolean canReset() {
-            return reset != null;
+            return changed.getAsBoolean();
         }
 
         @Override

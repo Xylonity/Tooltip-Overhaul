@@ -108,6 +108,10 @@ final class ConfigSlider extends AbstractWidget {
         return integerMode ? Math.round(value) : value;
     }
 
+    boolean differsFrom(double other) {
+        return Math.abs(value - other) >= 0.0001;
+    }
+
     void setValueRaw(double value) {
         this.value = Math.max(min, Math.min(max, value));
     }

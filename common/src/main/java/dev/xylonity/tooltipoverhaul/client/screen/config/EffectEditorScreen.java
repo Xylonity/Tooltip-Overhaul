@@ -129,7 +129,7 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
             final float fallback = parameter == null ? 1f : parameter.defaultValue();
             addControl(sliders[i], text("effect_" + key),
                     I18n.exists(descriptionKey) ? I18n.get(descriptionKey) : "",
-                    "effectSettings." + selected + "." + key, () -> {sliders[slot].setValueRaw(fallback);syncControls();
+                    "effectSettings." + selected + "." + key, () -> sliders[slot].differsFrom(fallback), () -> {sliders[slot].setValueRaw(fallback);syncControls();
             });
 
         }
@@ -157,7 +157,7 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
                     colorBox.setValue(formatHex(0xFF000000 | palette[channel], false));
                 }));
 
-            }, () -> {
+            }, () -> palette[channel] != EffectCatalog.palette(selected)[channel], () -> {
 
                 syncControls();
                 palette[channel] = EffectCatalog.palette(selected)[channel];
