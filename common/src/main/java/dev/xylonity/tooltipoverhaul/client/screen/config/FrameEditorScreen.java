@@ -563,7 +563,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
     }
 
     private ConfigNavigationList<JsonObject> createEntryList() {
-        ConfigNavigationList.Adapter<JsonObject> adapter = new ConfigNavigationList.Adapter<>() {
+        ConfigNavigationList.EntryAdapter<JsonObject> adapter = new ConfigNavigationList.EntryAdapter<>() {
 
             @Override
             public Component label(JsonObject entry, int index) {
@@ -572,42 +572,18 @@ public class FrameEditorScreen extends AbstractConfigScreen {
             }
 
             @Override
-            public int rowHeight(JsonObject entry, int index, int contentWidth) {
-                final int textWidth = Math.max(4, contentWidth - 15 - leadingWidth(entry, index) - trailingWidth(entry, index));
-                final int lines = Math.max(1, font.split(label(entry, index), textWidth).size());
-                return Math.max(22, lines * (font.lineHeight + 1) + 8);
+            public String detail(JsonObject entry, int index) {
+                return targetCount(entry);
             }
 
             @Override
-            public int leadingWidth(JsonObject entry, int index) {
-                return 20;
-            }
-
-            @Override
-            public int trailingWidth(JsonObject entry, int index) {
-                final String count = targetCount(entry);
-                return ConfigIconButton.Icon.ALIGN.width + (count.isEmpty() ? 0 : font.width(count) + 5);
-            }
-
-            @Override
-            public boolean wrapLabel(JsonObject entry, int index) {
+            public boolean draggable() {
                 return true;
             }
 
             @Override
-            public void renderLeading(GuiGraphics graphics, JsonObject entry, int index, int x, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
-                previewPanel.renderListIcon(graphics, entry, x, y + (rowHeight - 16) / 2, alpha / 255f);
-            }
-
-            @Override
-            public void renderTrailing(GuiGraphics graphics, JsonObject entry, int index, int right, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
-                ConfigIconButton.drawIcon(graphics, ConfigIconButton.Icon.ALIGN, right - ConfigIconButton.Icon.ALIGN.width, y + (rowHeight - ConfigIconButton.Icon.ALIGN.height) / 2, withAlpha(selected || hovered ? TEXT_DIM : TEXT_FAINT, alpha));
-
-                final String count = targetCount(entry);
-                if (!count.isEmpty()) {
-                    graphics.drawString(font, count, right - ConfigIconButton.Icon.ALIGN.width - 5 - font.width(count), y + (rowHeight - font.lineHeight) / 2 + 1, withAlpha(selected ? TEXT_DIM : TEXT_FAINT, alpha), false);
-                }
-
+            public void renderIcon(GuiGraphics graphics, JsonObject entry, int index, int x, int y, int alpha) {
+                previewPanel.renderListIcon(graphics, entry, x, y, alpha / 255f);
             }
 
         };
@@ -835,8 +811,7 @@ public class FrameEditorScreen extends AbstractConfigScreen {
         }
 
         int widgetWidth() {
-            final int formW = formRight() - formLeft();
-            return Mth.clamp((int) (formW / 3.5f), Math.min(88, (int) (formW * 0.42f)), 130);
+            return widgetWidth(formRight() - formLeft());
         }
 
         boolean matchesSearch(String query) {

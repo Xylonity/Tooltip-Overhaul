@@ -114,6 +114,7 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
     protected abstract int entryCount();
     protected abstract int selectedEntryIndex();
     protected abstract Component entryLabel(int index);
+    protected abstract void renderEntryIcon(GuiGraphics graphics, int index, int x, int y, int alpha);
     protected abstract void addToolbarWidgets();
     protected abstract void buildControls();
     protected abstract void syncControls();
@@ -124,28 +125,9 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
         return 0;
     }
 
-    protected Component entryDescription(int index) {
-        return Component.empty();
-    }
-
-    protected int entryRowHeight(int index, int contentWidth) {
-        return entryDescription(index).getString().isEmpty() ? 20 : 30;
-    }
-
-    protected int entryLeadingWidth(int index) {
-        return 0;
-    }
-
-    protected int entryTrailingWidth(int index) {
-        return 0;
-    }
-
-    protected void renderEntryLeading(GuiGraphics graphics, int index, int x, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
-        ;;
-    }
-
-    protected void renderEntryTrailing(GuiGraphics graphics, int index, int right, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
-        ;;
+    /// Dim text on the right side of the entry
+    protected String entryDetail(int index) {
+        return "";
     }
 
     protected Component navigationTitle() {
@@ -178,7 +160,7 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
             navigationItems.add(i);
         }
 
-        final ConfigNavigationList.Adapter<Integer> adapter = new ConfigNavigationList.Adapter<>() {
+        final ConfigNavigationList.EntryAdapter<Integer> adapter = new ConfigNavigationList.EntryAdapter<>() {
 
             @Override
             public Component label(Integer item, int index) {
@@ -186,33 +168,13 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
             }
 
             @Override
-            public Component description(Integer item, int index) {
-                return entryDescription(index);
+            public String detail(Integer item, int index) {
+                return entryDetail(index);
             }
 
             @Override
-            public int rowHeight(Integer item, int index, int contentWidth) {
-                return entryRowHeight(index, contentWidth);
-            }
-
-            @Override
-            public int leadingWidth(Integer item, int index) {
-                return entryLeadingWidth(index);
-            }
-
-            @Override
-            public int trailingWidth(Integer item, int index) {
-                return entryTrailingWidth(index);
-            }
-
-            @Override
-            public void renderLeading(GuiGraphics graphics, Integer item, int index, int x, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
-                renderEntryLeading(graphics, index, x, y, rowHeight, alpha, selected, hovered);
-            }
-
-            @Override
-            public void renderTrailing(GuiGraphics graphics, Integer item, int index, int right, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
-                renderEntryTrailing(graphics, index, right, y, rowHeight, alpha, selected, hovered);
+            public void renderIcon(GuiGraphics graphics, Integer item, int index, int x, int y, int alpha) {
+                renderEntryIcon(graphics, index, x, y, alpha);
             }
 
         };
@@ -250,17 +212,9 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
         controlRows.add(new SubEditorFormEntry(label, description, widget, key, reset));
     }
 
-    protected final void addControl(AbstractWidget widget, Component label, String key) {
-        addControl(widget, label, "", key, null);
-    }
-
-    protected final void addControl(AbstractWidget widget, Component label, String key, @Nullable Runnable reset) {
-        addControl(widget, label, "", key, reset);
-    }
-
-    protected final void addColorControl(StyledEditBox box, Component label, String key, IntSupplier color, Consumer<ConfigPopup.Anchor> openPicker, @Nullable Runnable reset) {
+    protected final void addColorControl(StyledEditBox box, Component label, String description, String key, IntSupplier color, Consumer<ConfigPopup.Anchor> openPicker, @Nullable Runnable reset) {
         controls.add(box);
-        SubEditorFormEntry entry = new SubEditorFormEntry(label, "", box, key, reset);
+        SubEditorFormEntry entry = new SubEditorFormEntry(label, description, box, key, reset);
         entry.swatchColor = color;
         entry.swatchOpen = openPicker;
         controlRows.add(entry);
@@ -374,7 +328,7 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
                 return;
             }
 
-            fitWidget(Mth.clamp((int) (rowWidth * 0.42f), Math.min(100, rowWidth / 2), 220));
+            fitWidget(widgetWidth(formWidth()));
         }
 
         @Override

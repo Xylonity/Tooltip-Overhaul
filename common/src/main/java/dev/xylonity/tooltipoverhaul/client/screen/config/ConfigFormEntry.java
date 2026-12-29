@@ -102,6 +102,11 @@ class ConfigFormEntry {
         return 0;
     }
 
+    /// Every field of the frame editor and its subscreens is as wide as this
+    static int widgetWidth(int formWidth) {
+        return Mth.clamp((int) (formWidth / 3.5f), Math.min(88, (int) (formWidth * 0.42f)), 130);
+    }
+
     protected final void fitWidget(int width) {
         if (widget instanceof StyledEditBox box) {
             box.setBaseWidth(Math.max(40, width - accessoryWidth()));

@@ -149,7 +149,7 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
                 writePalette();
             });
             final Component label = Component.translatable("tooltipoverhaul.config.frames.effect_color", i + 1);
-            addColorControl(colorBox, label, "effectSettings." + selected + ".colors[" + i + "]", () -> 0xFF000000 | palette[channel], anchor -> {
+            addColorControl(colorBox, label, "", "effectSettings." + selected + ".colors[" + i + "]", () -> 0xFF000000 | palette[channel], anchor -> {
                 syncControls();
                 modals.open(new ColorLevelPicker(anchor, accent, palette[channel], false, false, argb -> {
                     palette[channel] = 0xFF000000 | argb & 0xFFFFFF;
@@ -177,7 +177,7 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
             }
 
             buildControls();
-        }, accent), text("effect_inherit"), "effectSettings." + selected);
+        }, accent), text("effect_inherit"), text("effect_inherit.desc").getString(), "effectSettings." + selected);
 
     }
 
@@ -284,33 +284,18 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
     }
 
     @Override
-    protected int entryLeadingWidth(int index) {
-        return 14;
+    protected String entryDetail(int index) {
+        final int order = active.indexOf(EffectCatalog.IDS.get(index));
+        return order < 0 ? "" : Integer.toString(order + 1);
     }
 
     @Override
-    protected int entryTrailingWidth(int index) {
-        String id = EffectCatalog.IDS.get(index);
-        return active.contains(id) ? font.width(Integer.toString(active.indexOf(id) + 1)) : 0;
-    }
-
-    @Override
-    protected void renderEntryLeading(GuiGraphics graphics, int index, int x, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
+    protected void renderEntryIcon(GuiGraphics graphics, int index, int x, int y, int alpha) {
         if (active.contains(EffectCatalog.IDS.get(index))) {
-            PixelIcon.CHECK.draw(graphics, x + 1, y + (rowHeight - PixelIcon.CHECK.height) / 2, withAlpha(accent, alpha));
+            PixelIcon.CHECK.draw(graphics, x + 5, y + 6, withAlpha(accent, alpha));
         }
         else {
-            graphics.fill(x + 2, y + rowHeight / 2 - 1, x + 5, y + rowHeight / 2 + 2, withAlpha(FIELD_BORDER_HOVER, alpha));
-        }
-
-    }
-
-    @Override
-    protected void renderEntryTrailing(GuiGraphics graphics, int index, int right, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
-        final String id = EffectCatalog.IDS.get(index);
-        if (active.contains(id)) {
-            final String order = Integer.toString(active.indexOf(id) + 1);
-            graphics.drawString(font, order, right - font.width(order), y + (rowHeight - font.lineHeight) / 2 + 1, withAlpha(TEXT_SOFT, alpha), false);
+            graphics.fill(x + 6, y + 6, x + 9, y + 9, withAlpha(FIELD_BORDER_HOVER, alpha));
         }
 
     }

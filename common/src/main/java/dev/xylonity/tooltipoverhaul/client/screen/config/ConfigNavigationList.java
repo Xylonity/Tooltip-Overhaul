@@ -570,4 +570,64 @@ class ConfigNavigationList<T> extends AbstractWidget {
 
     }
 
+    /// Entries of the frame, effect and vignette editors
+    interface EntryAdapter<T> extends Adapter<T> {
+
+        int ICON_SIZE = 16;
+
+        /// Dim text on the right side
+        default String detail(T item, int index) {
+            return "";
+        }
+
+        default boolean draggable() {
+            return false;
+        }
+
+        void renderIcon(GuiGraphics graphics, T item, int index, int x, int y, int alpha);
+
+        @Override
+        default int rowHeight(T item, int index, int contentWidth) {
+            final Font font = Minecraft.getInstance().font;
+            final int textWidth = Math.max(4, contentWidth - 15 - leadingWidth(item, index) - trailingWidth(item, index));
+            final int lines = Math.max(1, font.split(label(item, index), textWidth).size());
+            return Math.max(22, lines * (font.lineHeight + 1) + 8);
+        }
+
+        @Override
+        default int leadingWidth(T item, int index) {
+            return ICON_SIZE + 4;
+        }
+
+        @Override
+        default int trailingWidth(T item, int index) {
+            final String detail = detail(item, index);
+            final int handle = draggable() ? ConfigIconButton.Icon.ALIGN.width : 0;
+            final int gap = handle > 0 && !detail.isEmpty() ? 5 : 0;
+            return handle + gap + Minecraft.getInstance().font.width(detail);
+        }
+
+        @Override
+        default boolean wrapLabel(T item, int index) {
+            return true;
+        }
+
+        @Override
+        default void renderLeading(GuiGraphics graphics, T item, int index, int x, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
+            renderIcon(graphics, item, index, x, y + (rowHeight - ICON_SIZE) / 2, alpha);
+        }
+
+        @Override
+        default void renderTrailing(GuiGraphics graphics, T item, int index, int right, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
+            final Font font = Minecraft.getInstance().font;
+            final ConfigIconButton.Icon handle = ConfigIconButton.Icon.ALIGN;
+            if (draggable()) {
+                ConfigIconButton.drawIcon(graphics, handle, right - handle.width, y + (rowHeight - handle.height) / 2, withAlpha(selected || hovered ? TEXT_DIM : TEXT_FAINT, alpha));
+            }
+
+            graphics.drawString(font, detail(item, index), right - trailingWidth(item, index), y + (rowHeight - font.lineHeight) / 2 + 1, withAlpha(selected ? TEXT_DIM : TEXT_FAINT, alpha), false);
+        }
+
+    }
+
 }
