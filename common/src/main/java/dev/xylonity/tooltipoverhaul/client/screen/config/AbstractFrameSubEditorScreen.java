@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.lwjgl.glfw.GLFW;
 
 import javax.annotation.Nullable;
 
@@ -130,6 +131,14 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
         return "";
     }
 
+    protected boolean canReorder() {
+        return false;
+    }
+
+    protected void moveEntry(int from, int target) {
+        ;;
+    }
+
     protected Component navigationTitle() {
         return Component.empty();
     }
@@ -173,13 +182,19 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
             }
 
             @Override
+            public boolean draggable() {
+                return canReorder();
+            }
+
+            @Override
             public void renderIcon(GuiGraphics graphics, Integer item, int index, int x, int y, int alpha) {
                 renderEntryIcon(graphics, index, x, y, alpha);
             }
 
         };
 
-        navigationList = new ConfigNavigationList<>(listLeft(), listTop(), listWidth(), listBottom() - listTop(), navigationTitle(), accent, navigationItems, adapter, this::selectNavigationEntry);
+        navigationList = new ConfigNavigationList<>(listLeft(), listTop(), listWidth(), listBottom() - listTop(), navigationTitle(), accent, navigationItems, adapter, this::selectNavigationEntry, this::moveNavigationEntry);
+        navigationList.setReorderingEnabled(canReorder());
         navigationList.setSelectedIndex(selectedEntryIndex());
     }
 
@@ -187,6 +202,12 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
         commitControls();
         selectEntry(index);
         navigationList.setSelectedIndex(selectedEntryIndex());
+    }
+
+    private void moveNavigationEntry(int from, int target) {
+        commitControls();
+        navigationItems.add(target, navigationItems.remove(from));
+        moveEntry(from, target);
     }
 
     protected final void refreshNavigation() {
@@ -472,7 +493,7 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
     }
 
     private void renderControlTooltip(GuiGraphics graphics) {
-        if (modals.isOpen()) {
+        if (modals.isOpen() || navigationList.isDraggingEntry()) {
             return;
         }
 
@@ -654,6 +675,11 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
 
     @Override
     protected final boolean handleKeyPressed(int key, int scanCode, int modifiers) {
+        if (navigationList != null && navigationList.isDraggingEntry() && key == GLFW.GLFW_KEY_ESCAPE) {
+            navigationList.cancelDrag();
+            return true;
+        }
+
         return focusedControl != null && focusedControl.keyPressed(key, scanCode, modifiers) || super.handleKeyPressed(key, scanCode, modifiers);
     }
 
@@ -664,7 +690,10 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
 
     @Override
     protected final void tickScreen() {
-        ;;
+        if (navigationList != null) {
+            navigationList.tickDrag();
+        }
+
     }
 
     @Override

@@ -247,7 +247,20 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
 
     @Override
     protected String entryDetail(int index) {
-        return Integer.toString(index + 1);
+        return listWidth() < 120 ? "" : Integer.toString(index + 1);
+    }
+
+    @Override
+    protected boolean canReorder() {
+        return true;
+    }
+
+    @Override
+    protected void moveEntry(int from, int target) {
+        entries.add(target, entries.remove(from));
+        selected = target;
+        saveEntries();
+        buildControls();
     }
 
     @Override

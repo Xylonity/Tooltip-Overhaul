@@ -402,7 +402,7 @@ class ConfigNavigationList<T> extends AbstractWidget {
 
         final Font font = Minecraft.getInstance().font;
         final int labelX = left + 6 + leading;
-        final int labelRight = right - (trailing > 0 ? 9 + trailing : 6);
+        final int labelRight = right - (trailing > 0 ? 8 + trailing : 6);
         final int labelWidth = Math.max(4, labelRight - labelX);
         final int labelColor = withAlpha(mixRgb(mixRgb(TEXT_DIM, TEXT_SOFT, lit), TEXT, select), alpha);
         final Component label = adapter.label(item, index);
@@ -589,7 +589,7 @@ class ConfigNavigationList<T> extends AbstractWidget {
         @Override
         default int rowHeight(T item, int index, int contentWidth) {
             final Font font = Minecraft.getInstance().font;
-            final int textWidth = Math.max(4, contentWidth - 15 - leadingWidth(item, index) - trailingWidth(item, index));
+            final int textWidth = Math.max(4, contentWidth - 14 - leadingWidth(item, index) - trailingWidth(item, index));
             final int lines = Math.max(1, font.split(label(item, index), textWidth).size());
             return Math.max(22, lines * (font.lineHeight + 1) + 8);
         }
