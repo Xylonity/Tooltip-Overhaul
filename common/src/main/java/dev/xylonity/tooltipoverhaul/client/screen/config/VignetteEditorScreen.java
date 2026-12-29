@@ -35,7 +35,7 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
     private boolean combined = true;
 
     public VignetteEditorScreen(Screen parent, JsonObject root, JsonObject entry, ItemStack sample, int accent, Consumer<JsonObject> apply) {
-        super(text("vignette_editor"), parent, root, entry, sample, accent, apply);
+        super(text("vignette_title"), parent, root, entry, sample, accent, apply);
         readEntries();
     }
 
@@ -56,6 +56,11 @@ public final class VignetteEditorScreen extends AbstractFrameSubEditorScreen {
     @Override
     protected int entryCount() {
         return entries.size();
+    }
+
+    @Override
+    protected Component subtitle() {
+        return text("vignette_subtitle");
     }
 
     @Override

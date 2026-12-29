@@ -36,6 +36,7 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
     private ConfigPanel panel;
     private ConfigCategorySidebar sidebar;
     private SearchBox searchBox;
+    private FlatButton resetButton;
 
     private ConfigEntryRow pickerRow = null;
     private int pickerPartIndex = -1;
@@ -190,7 +191,7 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
             this.searchBox.setValue(searchQuery);
         }
 
-        addCenteredFooterButtons(90,
+        resetButton = addCenteredFooterButtons(90,
                 new FooterAction(CommonComponents.GUI_DONE, () -> {
                     panel.applyToFields();
                     ConfigManager.save(configClass);
@@ -200,7 +201,14 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
                     restoreSnapshot();
                     returnToParent();
                 }, false),
-                new FooterAction(Component.translatable("tooltipoverhaul.config.reset_all"), panel::resetAllToDefault, false));
+                new FooterAction(Component.translatable("tooltipoverhaul.config.reset_all"), this::confirmResetAll, false)).get(2);
+    }
+
+    private void confirmResetAll() {
+        final int count = panel.countResettable();
+        modals.open(new ConfirmModal(width, height, accent, Component.translatable("tooltipoverhaul.config.reset_title"),
+                Component.translatable(count == 1 ? "tooltipoverhaul.config.reset_message_single" : "tooltipoverhaul.config.reset_message", count),
+                Component.translatable("tooltipoverhaul.config.reset_all"), panel::resetAllToDefault));
     }
 
     @Override
@@ -315,6 +323,10 @@ public class TooltipOverhaulConfigScreen extends AbstractConfigScreen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderScreenShell(graphics, meta != null ? meta.description() : "");
         renderHeaderInfo(graphics);
+
+        if (panel != null) {
+            resetButton.active = panel.countResettable() > 0;
+        }
 
         // Nothing underneath reacts to the cursor while a modal is open
         final boolean blocked = modals.isOpen();

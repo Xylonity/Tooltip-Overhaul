@@ -22,6 +22,17 @@ public record CustomFrameSource(
         return Files.exists(file);
     }
 
+    /**
+     * Unsaved changes of the frame editor
+     */
+    public static Path draftOf(Path file) {
+        return file.resolveSibling(file.getFileName() + ".draft.json");
+    }
+
+    public boolean hasDraft() {
+        return Files.exists(draftOf(file));
+    }
+
     public String packName() {
         return resource == null ? "" : resource.sourcePackId();
     }

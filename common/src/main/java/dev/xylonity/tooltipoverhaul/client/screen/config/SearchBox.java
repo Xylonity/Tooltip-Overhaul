@@ -31,7 +31,7 @@ final class SearchBox extends EditBox {
         setTextColor(0xFFDADADF);
         setTextColorUneditable(0xFF55555B);
         setMaxLength(128);
-        setHint(Component.translatable("tooltipoverhaul.config.search"));
+        setHint(Component.translatable("tooltipoverhaul.config.search").withStyle(style -> style.withColor(TEXT_MUTED)));
     }
 
     @Override

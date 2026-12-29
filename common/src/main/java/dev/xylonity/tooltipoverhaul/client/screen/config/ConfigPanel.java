@@ -195,6 +195,18 @@ final class ConfigPanel extends AbstractWidget {
         return visibleRows.size();
     }
 
+    int countResettable() {
+        int count = 0;
+        for (final ConfigEntryRow entryRow : allRows) {
+            if (entryRow.canReset()) {
+                count++;
+            }
+
+        }
+
+        return count;
+    }
+
     int countModified() {
         int count = 0;
         for (final ConfigEntryRow entryRow : allRows) {

@@ -29,6 +29,7 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
 
     protected final JsonObject root;
     protected final JsonObject draft;
+    private final JsonObject original;
     protected final ItemStack sample;
     protected final Consumer<JsonObject> apply;
     protected final List<AbstractWidget> controls = new ArrayList<>();
@@ -56,6 +57,7 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
         super(title, parent, accent);
         this.root = root.deepCopy();
         this.draft = entry.deepCopy();
+        this.original = entry.deepCopy();
         this.sample = sample.isEmpty() ? new ItemStack(Items.DIAMOND_SWORD) : sample.copy();
         this.previewPanel = new FramePreviewPanel(accent);
         this.apply = apply;
@@ -164,7 +166,7 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
         rebuildNavigation();
         addToolbarWidgets();
         addCenteredFooterButtons(90,
-                new FooterAction(text("effect_apply"), () -> {commitControls();apply.accept(draft);onClose();}, true),
+                new FooterAction(text("effect_apply"), () -> {commitControls();apply.accept(draft);leave();}, true),
                 new FooterAction(Component.translatable("gui.cancel"), this::onClose, false));
         buildControls();
         clampControlScroll();
@@ -667,6 +669,16 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
 
     @Override
     public void onClose() {
+        commitControls();
+        if (draft.equals(original)) {
+            leave();
+            return;
+        }
+
+        modals.open(new ConfirmModal(width, height, accent, text("leave_title"), text("leave_message"), text("discard"), this::leave));
+    }
+
+    private void leave() {
         if (parent instanceof FrameEditorScreen editor && previousPreview != null) {
             editor.selectPreviewItem(previewPanel.selectedStack());
         }

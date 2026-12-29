@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.List;
 
 import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
@@ -93,7 +94,8 @@ abstract class AbstractConfigScreen extends Screen {
         minecraft.setScreen(parent);
     }
 
-    protected final void addCenteredFooterButtons(int buttonWidth, FooterAction... actions) {
+    protected final List<FlatButton> addCenteredFooterButtons(int buttonWidth, FooterAction... actions) {
+        final List<FlatButton> buttons = new ArrayList<>();
         final int gap = 6;
         final int totalWidth = buttonWidth * actions.length + gap * Math.max(0, actions.length - 1);
         final int startX = (width - totalWidth) / 2;
@@ -102,9 +104,10 @@ abstract class AbstractConfigScreen extends Screen {
             final FooterAction action = actions[index];
             final FlatButton button = new FlatButton(startX + index * (buttonWidth + gap), buttonY, buttonWidth, 18, action.label(),
                     ignored -> action.press().run(), accent, action.primary()).withEntranceAt(footerEntrance(index));
-            addRenderableWidget(button);
+            buttons.add(addRenderableWidget(button));
         }
 
+        return buttons;
     }
 
     protected final long footerEntrance(int index) {
