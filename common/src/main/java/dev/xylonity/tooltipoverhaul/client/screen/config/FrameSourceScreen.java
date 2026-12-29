@@ -4,9 +4,9 @@ import dev.xylonity.tooltipoverhaul.TooltipOverhaul;
 import dev.xylonity.tooltipoverhaul.client.frame.CustomFrameLoader;
 import dev.xylonity.tooltipoverhaul.client.frame.CustomFrameManager;
 import dev.xylonity.tooltipoverhaul.client.frame.CustomFrameSource;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
@@ -37,6 +37,7 @@ public final class FrameSourceScreen extends AbstractConfigScreen {
     private String status = "";
 
     private boolean failed;
+    private long clickedAt;
 
     private int panelX;
     private int panelWidth;
@@ -60,7 +61,7 @@ public final class FrameSourceScreen extends AbstractConfigScreen {
                 .stream().map(source -> new Entry(source,
                         source.primary() ? "Tooltip Overhaul" : TooltipOverhaul.PLATFORM
                                 .getModDisplayName(source.location().getNamespace()).orElse(source.location().getNamespace()),
-                        source.customized())).toList();
+                        source.customized(), source.hasDraft())).toList();
 
         search = addRenderableWidget(new SearchBox(font, panelX, HEADER_HEIGHT + 6, panelWidth, 16, accent));
         list = addRenderableWidget(new ConfigNavigationList<>(panelX, HEADER_HEIGHT + 28, panelWidth,
@@ -79,8 +80,7 @@ public final class FrameSourceScreen extends AbstractConfigScreen {
 
                 }, index -> {
                     if (index >= 0 && index < visibleSources.size()) {
-                        selected = visibleSources.get(index).source().location();
-                        updateButtons();
+                        clicked(visibleSources.get(index).source().location());
                     }
 
                 }));
@@ -97,6 +97,24 @@ public final class FrameSourceScreen extends AbstractConfigScreen {
         search.setValue(query);
 
         filter();
+    }
+
+    private void clicked(ResourceLocation location) {
+        final long now = Util.getMillis();
+        final boolean again = location.equals(selected);
+        if (again && now - clickedAt < 300L) {
+            openSelected();
+            return;
+        }
+
+        clickedAt = now;
+        if (!again) {
+            status = "";
+            failed = false;
+        }
+
+        selected = location;
+        updateButtons();
     }
 
     private void filter() {
@@ -146,25 +164,25 @@ public final class FrameSourceScreen extends AbstractConfigScreen {
             return;
         }
 
-        minecraft.setScreen(new ConfirmScreen(confirmed -> {
-            if (confirmed) {
-                try {
-                    final Path backup = entry.source().restoreOriginal();
-                    CustomFrameManager.reset();
-                    CustomFrameManager.initialize();
-                    status = I18n.get(key("restored"), backup.getFileName());
-                    failed = false;
-                }
-                catch (Exception exception)  {
-                    TooltipOverhaul.LOGGER.error("Could not restore {}", entry.source().location(), exception);
-                    status = I18n.get(key("restore_failed"), exception.getMessage());
-                    failed = true;
-                }
+        modals.open(new ConfirmModal(width, height, accent, Component.translatable(key("restore_title")),
+                Component.translatable(key("restore_confirm"), entry.name()), Component.translatable(key("restore")), () -> restore(entry)));
+    }
 
-            }
+    private void restore(Entry entry) {
+        try {
+            final Path backup = entry.source().restoreOriginal();
+            CustomFrameManager.reset();
+            CustomFrameManager.initialize();
+            status = I18n.get(key("restored"), backup.getFileName());
+            failed = false;
+        }
+        catch (Exception exception)  {
+            TooltipOverhaul.LOGGER.error("Could not restore {}", entry.source().location(), exception);
+            status = I18n.get(key("restore_failed"), exception.getMessage());
+            failed = true;
+        }
 
-            minecraft.setScreen(this);
-        }, Component.translatable(key("restore")), Component.translatable(key("restore_confirm"), entry.source().location().toString())));
+        rebuildWidgets();
     }
 
     @Override
@@ -196,17 +214,20 @@ public final class FrameSourceScreen extends AbstractConfigScreen {
             final String path = TooltipOverhaul.PLATFORM.getConfigPath().toAbsolutePath().normalize().relativize(entry.source().file().toAbsolutePath().normalize()).toString();
             graphics.drawString(font, ellipsize(font, path, textWidth), x, y + 12, opaque(TEXT_MUTED), false);
 
-            final String hint = status.isEmpty() ? I18n.get(key(entry.source().primary() ? "primary_hint" : entry.customized() ? "custom_hint" : "original_hint")) : status;
+            final String hint = status.isEmpty() ? I18n.get(key(entry.draft() ? "draft_hint" : entry.source().primary() ? "primary_hint" : entry.customized() ? "custom_hint" : "original_hint")) : status;
             graphics.drawString(font, ellipsize(font, hint, textWidth), x, y + 24, opaque(failed ? ERROR : TEXT_MUTED), false);
         }
 
-        super.render(graphics, mouseX, mouseY, partialTick);
+        final boolean blocked = modals.isOpen();
+
+        super.render(graphics, blocked ? -10000 : mouseX, blocked ? -10000 : mouseY, partialTick);
+
         if (visibleSources.isEmpty()) {
             final Component empty = Component.translatable("tooltipoverhaul.config.empty_search", query);
             graphics.drawString(font, empty, (width - font.width(empty)) / 2, (HEADER_HEIGHT + 28 + listBottom) / 2, opaque(TEXT_MUTED), false);
         }
 
-        if (entry != null && mouseX >= panelX && mouseX < panelX + panelWidth && mouseY >= listBottom + 6 && mouseY < infoBottom) {
+        if (entry != null && !blocked && mouseX >= panelX && mouseX < panelX + panelWidth && mouseY >= listBottom + 6 && mouseY < infoBottom) {
             final List<ConfigTooltipRenderer.Line> lines = new ArrayList<>();
             lines.add(ConfigTooltipRenderer.Line.of(Component.literal(entry.source().location().toString())));
             lines.add(ConfigTooltipRenderer.Line.of(Component.literal(entry.source().file().toString()), TEXT_DIM));
@@ -227,6 +248,12 @@ public final class FrameSourceScreen extends AbstractConfigScreen {
 
     @Override
     protected boolean handleKeyPressed(int key, int scanCode, int modifiers) {
+        if (key == GLFW.GLFW_KEY_F && hasControlDown()) {
+            setFocused(search);
+            search.setFocused(true);
+            return true;
+        }
+
         if ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) && (search.isFocused() || list.isFocused())) {
             openSelected();
             return true;
@@ -245,7 +272,8 @@ public final class FrameSourceScreen extends AbstractConfigScreen {
     }
 
     private static String state(Entry entry) {
-        return I18n.get(key(entry.source().primary() ? "user_file" : entry.customized() ? "customized" : "original"));
+        final String state = I18n.get(key(entry.source().primary() ? "user_file" : entry.customized() ? "customized" : "original"));
+        return entry.draft() ? state + "  ·  " + I18n.get(key("draft")) : state;
     }
 
     private static String key(String name) {
@@ -255,7 +283,8 @@ public final class FrameSourceScreen extends AbstractConfigScreen {
     private record Entry(
             CustomFrameSource source,
             String name,
-            boolean customized
+            boolean customized,
+            boolean draft
     ) {
         ;;
     }
