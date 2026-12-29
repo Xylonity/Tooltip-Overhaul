@@ -425,8 +425,6 @@
   "tooltipoverhaul.pinned.title": "Pinned, drag to move",
   "tooltipoverhaul.config.frames.extract_template": "Create template",
   "tooltipoverhaul.config.frames.effect_editor": "Edit effects...",
-  "tooltipoverhaul.config.frames.effect_enable": "Enable",
-  "tooltipoverhaul.config.frames.effect_disable": "Disable",
   "tooltipoverhaul.config.frames.effect_combined": "Preview: combination",
   "tooltipoverhaul.config.frames.effect_solo": "Preview: selected effect",
   "tooltipoverhaul.config.frames.effect_apply": "Apply",
