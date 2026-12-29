@@ -266,6 +266,13 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
         controlRows.add(entry);
     }
 
+    protected final void addOrderedControl(AbstractWidget widget, OrderStepper stepper, Component label, String key) {
+        controls.add(widget);
+        SubEditorFormEntry entry = new SubEditorFormEntry(label, "", widget, key, null);
+        entry.stepper = stepper;
+        controlRows.add(entry);
+    }
+
     protected static boolean isHexColor(String raw) {
         return raw != null && raw.trim().matches("(?i)(#|0x)[0-9a-f]{6}([0-9a-f]{2})?");
     }
@@ -282,6 +289,7 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
         private final @Nullable Runnable reset;
         @Nullable IntSupplier swatchColor;
         @Nullable Consumer<ConfigPopup.Anchor> swatchOpen;
+        @Nullable OrderStepper stepper;
         boolean swatchHovered;
         private int swatchX;
         private int swatchY = -1000;
@@ -305,10 +313,21 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
         void hide() {
             super.hide();
             swatchY = -1000;
+            if (stepper != null) {
+                stepper.setY(-1000);
+            }
+
         }
 
         @Override
         protected int renderAccessories(GuiGraphics graphics, int mouseX, int mouseY, int widgetX, int widgetY) {
+            if (hasStepper()) {
+                stepper.setX(widgetX - 6 - stepper.getWidth());
+                stepper.setY(widgetY + (widget.getHeight() - stepper.getHeight()) / 2);
+                stepper.render(graphics, mouseX, mouseY, 0f);
+                return stepper.getX();
+            }
+
             if (swatchColor == null) {
                 return widgetX;
             }
@@ -319,6 +338,19 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
             ConfigScreenStyle.drawColorSwatch(graphics, swatchX, swatchY, 12, swatchColor.getAsInt(), swatchHovered);
 
             return swatchX;
+        }
+
+        private boolean hasStepper() {
+            if (stepper == null) {
+                return false;
+            }
+
+            stepper.refresh();
+            return stepper.visible;
+        }
+
+        boolean overStepper(double mouseX, double mouseY) {
+            return stepper != null && stepper.isMouseOver(mouseX, mouseY);
         }
 
         private boolean overSwatch(double mouseX, double mouseY) {
@@ -338,12 +370,16 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
 
         @Override
         protected void prepareWidgetWidth(int rowWidth) {
+            if (widget instanceof ToggleButton) {
+                return;
+            }
+
             fitWidget(Mth.clamp((int) (rowWidth * 0.42f), Math.min(100, rowWidth / 2), 220));
         }
 
         @Override
         protected int accessoryWidth() {
-            return swatchColor == null ? 0 : 16;
+            return hasStepper() ? stepper.getWidth() + 6 : swatchColor == null ? 0 : 16;
         }
 
     }
@@ -492,6 +528,11 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
                 return;
             }
 
+            // It already has its own tooltip
+            if (row instanceof SubEditorFormEntry entry && entry.overStepper(hoverMouseX, hoverMouseY)) {
+                return;
+            }
+
         }
 
         if (hoveredControlRow == null || Util.getMillis() - hoveredControlSince < 400) {
@@ -564,6 +605,11 @@ abstract class AbstractFrameSubEditorScreen extends AbstractConfigScreen {
             if (button == 0) {
                 for (final ConfigFormEntry row : new ArrayList<>(controlRows)) {
                     if (row instanceof SubEditorFormEntry entry && (entry.clickedSwatch(mouseX, mouseY) || entry.clickedReset(mouseX, mouseY, button))) {
+                        return true;
+                    }
+
+                    if (row instanceof SubEditorFormEntry entry && entry.overStepper(mouseX, mouseY)) {
+                        entry.stepper.mouseClicked(mouseX, mouseY, button);
                         return true;
                     }
 
