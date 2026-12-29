@@ -5,6 +5,7 @@ import java.util.List;
 final class ConfigReorderLayout {
 
     static int destinationIndex(List<Integer> heights, int draggedIndex, double contentY, int topPadding) {
+        final double draggedTop = contentY - heights.get(draggedIndex) / 2.0;
         int y = topPadding;
         int destination = 0;
         for (int index = 0; index < heights.size(); index++) {
@@ -13,7 +14,7 @@ final class ConfigReorderLayout {
             }
 
             final int height = heights.get(index);
-            if (contentY < y + height / 2.0) {
+            if (draggedTop < y + height / 2.0) {
                 return destination;
             }
 

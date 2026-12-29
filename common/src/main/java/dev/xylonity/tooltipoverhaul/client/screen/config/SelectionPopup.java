@@ -1,7 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
 import dev.xylonity.tooltipoverhaul.client.style.overlay.DefaultOverlay;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -13,23 +12,27 @@ import org.lwjgl.glfw.GLFW;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigMotion.approach;
 import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
 import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.mixRgb;
 import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.withAlpha;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 
-/**
- * Searchable popup
- */
 final class SelectionPopup implements ConfigModal {
+
+    private static final int INSET = 8;
+    private static final int PREVIEW_SIZE = 36;
 
     private final Minecraft client = Minecraft.getInstance();
 
@@ -49,19 +52,19 @@ final class SelectionPopup implements ConfigModal {
     private final int rowHeight;
     private final int accent;
 
-    private final StyledEditBox search;
-    private int scroll, cursor;
-    private boolean draggingScrollbar;
-    private double scrollbarDragOffset;
+    private final SearchBox search;
+    private final FlatButton done;
+    private final ConfigScroll.Scroller scroller = new ConfigScroll.Scroller();
+    private final Map<Option, Float> hoverAnimations = new HashMap<>();
+    private final Map<Option, Float> checkAnimations = new HashMap<>();
+    private int cursor;
     private long selectedCount;
     private final Set<Item> brokenIcons = new HashSet<>();
     private final Set<ResourceLocation> brokenTextures = new HashSet<>();
 
     private boolean selectedOnly;
+    private float filterHoverAnimation;
     private boolean closed;
-
-    private float doneHoverAnimation;
-    private long doneRenderedAt = Util.getMillis();
 
     SelectionPopup(int screenWidth, int screenHeight, Component title, List<Option> options, Predicate<String> selected, Consumer<String> choose, boolean multiple, int accent) {
         this.title = title;
@@ -77,21 +80,23 @@ final class SelectionPopup implements ConfigModal {
         this.h = Math.min(320, screenHeight - 20);
         this.x = (screenWidth - w) / 2;
         this.y = (screenHeight - h) / 2;
-        this.rowHeight = hasFramePreviews ? 42 : multiple ? 30 : 22;
-        this.search = new StyledEditBox(client.font, x + 10, y + 28, w - 20, 18, Component.translatable("tooltipoverhaul.config.frames.search"), accent);
+        this.rowHeight = hasFramePreviews ? 42 : 28;
+        this.search = new SearchBox(client.font, x + INSET, y + 25, w - INSET * 2, 16, accent);
+        this.done = new FlatButton(x + w - INSET - 60, y + h - INSET - 16, 60, 16, Component.translatable("gui.done"), button -> closed = true, accent, true);
         search.setMaxLength(256);
         search.setFocused(true);
         search.setResponder(value -> filter());
         filter();
+        layoutRows();
         if (!multiple) {
             for (int i = 0; i < filtered.size(); i++) {
                 if (selected.test(filtered.get(i).value())) {
                     cursor = i;
+                    scroller.jumpTo(i * rowHeight - (listBottom() - listTop() - rowHeight) / 2.0);
                 }
 
             }
 
-            revealCursor();
         }
 
     }
@@ -100,30 +105,29 @@ final class SelectionPopup implements ConfigModal {
         return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT);
     }
 
-    private int rowsTop() {
-        return y + 54;
+    private int listTop() {
+        return y + 45;
     }
 
-    private int visibleRows() {
-        return Math.max(1, (h - 84) / rowHeight);
+    private int listBottom() {
+        return y + h - INSET - 16 - 5;
     }
 
-    private int maximumScroll() {
-        return Math.max(0, filtered.size() - visibleRows());
+    private void layoutRows() {
+        scroller.layout(listTop(), listBottom(), x + w, filtered.size() * rowHeight);
     }
 
-    private ConfigScroll.Geometry scrollbarGeometry() {
-        if (filtered.size() <= visibleRows()) {
-            return null;
+    private int listRight() {
+        return x + w - (scroller.scrollable() ? SCROLLBAR_ZONE : 4);
+    }
+
+    private int rowAt(double mouseX, double mouseY) {
+        if (mouseX < x + 4 || mouseX >= listRight() || mouseY < listTop() || mouseY >= listBottom()) {
+            return -1;
         }
 
-        final int trackHeight = visibleRows() * rowHeight;
-        return ConfigScroll.fromContent(rowsTop(), rowsTop() + trackHeight, filtered.size() * rowHeight, scroll * rowHeight);
-    }
-
-    private void setScrollFromPixels(double pixels) {
-        scroll = Mth.clamp((int) Math.round(pixels / rowHeight), 0, maximumScroll());
-        cursor = Mth.clamp(cursor, scroll, Math.max(scroll, Math.min(filtered.size() - 1, scroll + visibleRows() - 1)));
+        final int index = ((int) mouseY - listTop() + scroller.offset()) / rowHeight;
+        return index < filtered.size() ? index : -1;
     }
 
     private void filter() {
@@ -144,14 +148,13 @@ final class SelectionPopup implements ConfigModal {
         }
 
         filtered = matches;
-        scroll = cursor = 0;
-        draggingScrollbar = false;
+        cursor = 0;
+        scroller.jumpTo(0);
     }
 
-    private void revealCursor() {
-        cursor = Mth.clamp(cursor, 0, Math.max(0, filtered.size() - 1));
-        scroll = Mth.clamp(scroll, Math.max(0, cursor - visibleRows() + 1), cursor);
-        scroll = Mth.clamp(scroll, 0, Math.max(0, filtered.size() - visibleRows()));
+    private void moveCursor(int steps) {
+        cursor = Mth.clamp(cursor + steps, 0, Math.max(0, filtered.size() - 1));
+        scroller.reveal(cursor * rowHeight, (cursor + 1) * rowHeight);
     }
 
     private void activate(int index) {
@@ -184,91 +187,131 @@ final class SelectionPopup implements ConfigModal {
     }
 
     @Override
+    public int backdrop() {
+        return 0x90000000;
+    }
+
+    @Override
     public void render(GuiGraphics graphics, int mx, int my, float delta) {
         graphics.pose().pushPose();
 
         graphics.pose().translate(0, 0, 450);
 
-        graphics.fill(0, 0, client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight(), 0xA0000000);
-
-        drawRoundedCard(graphics, x, y, x + w, y + h, 0xFF111115, 0xFF2E2E32);
-        updateDoneHover(mx, my);
-
-        graphics.drawString(client.font, title, x + 10, y + 10, 0xFFFFFFFF, false);
+        frame(graphics, x, y, x + w, y + h, opaque(SURFACE), opaque(FIELD_BORDER), 2);
+        graphics.drawString(client.font, title, x + INSET + 1, y + 10, opaque(TEXT), false);
 
         search.render(graphics, mx, my, delta);
-
         if (search.getValue().isEmpty()) {
-            graphics.drawString(client.font, Component.translatable("tooltipoverhaul.config.frames.search"), x + 16, y + 33, 0xFF666670, false);
+            graphics.drawString(client.font, Component.translatable("tooltipoverhaul.config.frames.search"), search.getX() + SearchBox.TEXT_PADDING, search.getY() + 4, opaque(TEXT_FAINT), false);
         }
 
-        for (int i = scroll; i < Math.min(filtered.size(), scroll + visibleRows()); i++) {
-            final Option option = filtered.get(i);
-            final int ry = rowsTop() + (i - scroll) * rowHeight;
-            final boolean enabled = selected.test(option.value());
-            final boolean hover = mx >= x + 6 && mx < x + w - 9 && my >= ry && my < ry + rowHeight;
-            graphics.fill(x + 6, ry, x + w - 9, ry + rowHeight - 2, hover || i == cursor ? 0xFF25252D : enabled ? 0xFF182736 : 0xFF17171C);
-            int tx = x + 14;
-            if (option.framePreview() != null) {
-                renderFramePreview(graphics, option, tx, ry + 2);
-                tx += 43;
-            }
-            else if (multiple) {
-                if (!option.icon().isEmpty() && !brokenIcons.contains(option.icon().getItem())) {
-                    final PoseStack.Pose savedPose = graphics.pose().last();
-                    try {
-                        graphics.renderItem(option.icon(), tx, ry + 5);
-                    }
-                    catch (RuntimeException ignored) {
-                        brokenIcons.add(option.icon().getItem());
-                    }
-                    finally {
-                        while (graphics.pose().last() != savedPose && !graphics.pose().clear()) {
-                            graphics.pose().popPose();
-                        }
+        layoutRows();
 
-                    }
-
-                }
-
-                tx += 23;
-            }
-
-            final int color = enabled ? 0xFF70B7FF : 0xFFD0D0D8;
-            graphics.drawString(client.font, client.font.plainSubstrByWidth(option.label(), x + w - 28 - tx), tx, ry + (hasFramePreviews ? 7 : multiple ? 5 : 7), color, false);
-            if (multiple || hasFramePreviews) {
-                graphics.drawString(client.font, client.font.plainSubstrByWidth(option.detail(), x + w - 28 - tx), tx, ry + (hasFramePreviews ? 23 : 17), 0xFF777783, false);
-            }
-
-            if (enabled) {
-                ConfigIconButton.drawDiamond(graphics, x + w - 21, ry + rowHeight / 2 - 1, 0xFF70B7FF);
-            }
-
+        ConfigMotion.enableScissor(graphics, x + 1, listTop(), x + w - 1, listBottom());
+        final int hovered = rowAt(mx, my);
+        final int first = scroller.offset() / rowHeight;
+        for (int i = first; i < Math.min(filtered.size(), first + (listBottom() - listTop()) / rowHeight + 2); i++) {
+            renderRow(graphics, filtered.get(i), listTop() + i * rowHeight - scroller.offset(), i == hovered || i == cursor);
         }
 
-        if (filtered.isEmpty()) graphics.drawString(client.font, Component.translatable("tooltipoverhaul.config.frames.search_empty"), x + 14, rowsTop() + 8, 0xFF888894, false);
-        if (filtered.size() > visibleRows()) {
-            ConfigScroll.render(graphics, x + w, scrollbarGeometry(), accent, mx, my, draggingScrollbar);
+        if (filtered.isEmpty()) {
+            final Component empty = Component.translatable("tooltipoverhaul.config.frames.search_empty");
+            graphics.drawString(client.font, empty, x + (w - client.font.width(empty)) / 2, (listTop() + listBottom() - client.font.lineHeight) / 2, opaque(TEXT_MUTED), false);
         }
 
-        String count = multiple ? Component.translatable("tooltipoverhaul.config.frames.items_selected",
-                selectedCount).getString() : Integer.toString(filtered.size());
-        graphics.drawString(client.font, count, x + 10, y + h - 18, selectedOnly ? 0xFF70B7FF : 0xFF9999A3, false);
-        graphics.drawString(client.font, Component.translatable("gui.done"), x + w - 52, y + h - 18, withAlpha(mixRgb(0xD0D0D8, accent, doneHoverAnimation), 0xFF), false);
+        // Above the icons which are drawn closer to the screen
+        graphics.pose().pushPose();
+
+        graphics.pose().translate(0, 0, 250);
+        scroller.render(graphics, x + 1, x + w - 1, mx, my);
+
+        graphics.pose().popPose();
+
+        graphics.disableScissor();
+
+        final Component count = multiple ? Component.translatable("tooltipoverhaul.config.frames.items_selected", selectedCount) : Component.literal(Integer.toString(filtered.size()));
+        filterHoverAnimation = approach(filterHoverAnimation, multiple && overFooter(mx, my) && !done.isMouseOver(mx, my) ? 1f : 0f, 16f);
+        graphics.drawString(client.font, count, x + INSET + 1, done.getY() + 4, opaque(selectedOnly ? accent : mixRgb(TEXT_MUTED, TEXT_SOFT, filterHoverAnimation)), false);
+        done.render(graphics, mx, my, delta);
 
         graphics.pose().popPose();
     }
 
-    private boolean isDoneHovered(double mx, double my) {
-        return mx >= x + w - 64 && mx < x + w && my >= y + h - 26 && my < y + h;
+    private void renderRow(GuiGraphics graphics, Option option, int top, boolean lit) {
+        final int left = x + 4;
+        final int right = listRight();
+        final boolean enabled = selected.test(option.value());
+        final float hover = approach(hoverAnimations.getOrDefault(option, 0f), lit ? 1f : 0f, lit ? 20f : 10f);
+        final float check = approach(checkAnimations.getOrDefault(option, enabled ? 1f : 0f), enabled ? 1f : 0f, 22f);
+        hoverAnimations.put(option, hover);
+        checkAnimations.put(option, check);
+
+        if (hover > 0.01f) {
+            rounded(graphics, left, top, right, top + rowHeight, withAlpha(0xFFFFFF, (int) (0x0C * hover)), 1);
+        }
+
+        int textX = left + 5;
+        if (multiple) {
+            renderCheckbox(graphics, textX, top + (rowHeight - 9) / 2, check);
+            textX += 14;
+        }
+
+        if (option.framePreview() != null) {
+            renderFramePreview(graphics, option, textX, top + (rowHeight - PREVIEW_SIZE) / 2);
+            textX += PREVIEW_SIZE + 7;
+        }
+        else {
+            renderIcon(graphics, option.icon(), textX, top + (rowHeight - 16) / 2);
+            textX += 22;
+        }
+
+        final int textRight = right - (multiple ? 5 : 16);
+        final int textY = top + (rowHeight - client.font.lineHeight * 2 - 2) / 2 + 1;
+        graphics.drawString(client.font, ellipsize(client.font, option.label(), textRight - textX), textX, textY, opaque(mixRgb(mixRgb(TEXT_LABEL, TEXT, hover), 0xFFFFFF, check)), false);
+        graphics.drawString(client.font, ellipsize(client.font, option.detail(), textRight - textX), textX, textY + client.font.lineHeight + 2, opaque(mixRgb(0x66666D, 0x7E7E86, hover)), false);
+
+        if (!multiple && enabled) {
+            PixelIcon.CHECK.draw(graphics, right - 6 - PixelIcon.CHECK.width, top + (rowHeight - PixelIcon.CHECK.height) / 2, opaque(accent));
+        }
+
     }
 
-    private void updateDoneHover(int mx, int my) {
-        final long now = Util.getMillis();
-        final boolean hovered = isDoneHovered(mx, my);
-        final float step = Math.min(50L, now - doneRenderedAt) / 160f;
-        doneRenderedAt = now;
-        doneHoverAnimation = Mth.clamp(doneHoverAnimation + (hovered ? step : -step), 0f, 1f);
+    private void renderCheckbox(GuiGraphics graphics, int left, int top, float check) {
+        frame(graphics, left, top, left + 9, top + 9, opaque(mixRgb(INPUT, accent, 0.25f * check)), opaque(mixRgb(FIELD_BORDER_HOVER, accent, check)), 1);
+        if (check > 0.02f) {
+            final int inset = Math.round((1f - check) * 3.5f);
+            graphics.fill(left + 1 + inset, top + 1 + inset, left + 8 - inset, top + 8 - inset, opaque(accent));
+        }
+
+        if (check > 0.6f) {
+            PixelIcon.CHECK.draw(graphics, left + 2, top + 3, withAlpha(onAccent(accent), (int) (0xFF * (check - 0.6f) / 0.4f)));
+        }
+
+    }
+
+    private void renderIcon(GuiGraphics graphics, ItemStack icon, int left, int top) {
+        if (icon.isEmpty() || brokenIcons.contains(icon.getItem()) || ConfigMotion.isTooFaint(icon)) {
+            return;
+        }
+
+        final PoseStack.Pose savedPose = graphics.pose().last();
+        try {
+            graphics.renderItem(icon, left, top);
+        }
+        catch (RuntimeException ignored) {
+            brokenIcons.add(icon.getItem());
+        }
+        finally {
+            while (graphics.pose().last() != savedPose && !graphics.pose().clear()) {
+                graphics.pose().popPose();
+            }
+
+        }
+
+    }
+
+    private boolean overFooter(double mx, double my) {
+        return mx >= x && mx < x + w && my >= listBottom() && my < y + h;
     }
 
     private void renderFramePreview(GuiGraphics graphics, Option option, int px, int py) {
@@ -277,7 +320,7 @@ final class SelectionPopup implements ConfigModal {
             return;
         }
 
-        final int size = 36;
+        final int size = PREVIEW_SIZE;
         final DefaultOverlay.OverlayTexture overlay = DefaultOverlay.textureOf(preview.texture());
         final int frameWidth = Math.max(1, Math.min(overlay.sheet().frameWidth(), preview.width()));
         final int frameHeight = overlay.sheet().frameHeight();
@@ -285,29 +328,15 @@ final class SelectionPopup implements ConfigModal {
         final int drawWidth = frameWidth >= frameHeight ? size : Math.max(1, size * frameWidth / frameHeight);
         final int drawHeight = frameHeight >= frameWidth ? size : Math.max(1, size * frameHeight / frameWidth);
 
-        graphics.fill(px, py, px + size, py + size, 0xFF0C0C10);
-
-        if (!option.icon().isEmpty() && !brokenIcons.contains(option.icon().getItem())) {
-            final PoseStack.Pose savedPose = graphics.pose().last();
-            try {
-                graphics.renderItem(option.icon(), px + 10, py + 10);
-            }
-            catch (RuntimeException ignored) {
-                brokenIcons.add(option.icon().getItem());
-            }
-
-            finally {
-                while (graphics.pose().last() != savedPose && !graphics.pose().clear()) {
-                    graphics.pose().popPose();
-                }
-
-            }
-
-        }
+        rounded(graphics, px, py, px + size, py + size, opaque(INPUT), 1);
+        renderIcon(graphics, option.icon(), px + (size - 16) / 2, py + (size - 16) / 2);
 
         graphics.pose().pushPose();
+
         graphics.pose().translate(0, 0, 200);
         try {
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
             graphics.blit(preview.texture(), px + (size - drawWidth) / 2, py + (size - drawHeight) / 2, drawWidth, drawHeight, 0, frameOffset, frameWidth, frameHeight, preview.width(), preview.height());
         }
         catch (RuntimeException ignored) {
@@ -328,34 +357,19 @@ final class SelectionPopup implements ConfigModal {
             return true;
         }
 
-        if (my >= y + h - 26) {
-            if (isDoneHovered(mx, my)) {
-                closed = true;
-            }
-            else if (multiple) {
-                selectedOnly = !selectedOnly;
-                filter();
-            }
-
+        if (done.mouseClicked(mx, my, button) || scroller.mouseClicked(mx, my)) {
             return true;
         }
 
-        ConfigScroll.Geometry scrollbar = scrollbarGeometry();
-        if (scrollbar != null && ConfigScroll.isHovered(x + w, scrollbar, mx, my)) {
-            if (my >= scrollbar.thumbTop() && my < scrollbar.thumbTop() + scrollbar.thumbHeight()) {
-                draggingScrollbar = true;
-                scrollbarDragOffset = my - scrollbar.thumbTop();
-            }
-            else {
-                setScrollFromPixels(ConfigScroll.valueFromMouse(my, scrollbar, maximumScroll() * rowHeight));
-            }
-
-            return true;
+        final int row = rowAt(mx, my);
+        if (row >= 0) {
+            cursor = row;
+            activate(row);
         }
-
-        if (mx >= x + 6 && mx < x + w - 9 && my >= rowsTop() && my < rowsTop() + visibleRows() * rowHeight) {
-            cursor = scroll + (int) (my - rowsTop()) / rowHeight;
-            activate(cursor);
+        else if (multiple && overFooter(mx, my)) {
+            selectedOnly = !selectedOnly;
+            filter();
+            playClickSound();
         }
         else {
             search.mouseClicked(mx, my, button);
@@ -368,30 +382,18 @@ final class SelectionPopup implements ConfigModal {
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-        if (draggingScrollbar && button == 0) {
-            final ConfigScroll.Geometry scrollbar = scrollbarGeometry();
-            if (scrollbar != null) {
-                setScrollFromPixels(ConfigScroll.valueFromDrag(mouseY, scrollbarDragOffset, scrollbar, maximumScroll() * rowHeight));
-            }
-
-        }
-
-        return true;
+        return scroller.mouseDragged(mouseY);
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (button == 0) {
-            draggingScrollbar = false;
-        }
-
+        scroller.mouseReleased();
         return true;
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        scroll = Mth.clamp(scroll - (int) Math.signum(delta) * 3, 0, maximumScroll());
-        cursor = Mth.clamp(cursor, scroll, Math.max(scroll, Math.min(filtered.size() - 1, scroll + visibleRows() - 1)));
+        scroller.scrollBy(-delta * rowHeight * 2);
         return true;
     }
 
@@ -404,11 +406,11 @@ final class SelectionPopup implements ConfigModal {
             activate(cursor);
         }
         else if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
-            cursor += key == GLFW.GLFW_KEY_UP ? -1 : 1; revealCursor();
+            moveCursor(key == GLFW.GLFW_KEY_UP ? -1 : 1);
         }
         else if (key == GLFW.GLFW_KEY_PAGE_UP || key == GLFW.GLFW_KEY_PAGE_DOWN) {
-            cursor += key == GLFW.GLFW_KEY_PAGE_UP ? -visibleRows() : visibleRows();
-            revealCursor();
+            final int page = Math.max(1, (listBottom() - listTop()) / rowHeight);
+            moveCursor(key == GLFW.GLFW_KEY_PAGE_UP ? -page : page);
         }
         else {
             search.keyPressed(key, scan, mods);

@@ -25,12 +25,20 @@ final class GlobalPreviewModal implements ConfigModal {
 
     private void close() {
         closed = true;
+    }
+
+    @Override
+    public void removed() {
         preview.close();
     }
 
     @Override
+    public int backdrop() {
+        return 0xE8000000 | ConfigScreenStyle.BACKGROUND;
+    }
+
+    @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(0, 0, width, height, 0xDB050507);
         preview.render(graphics, Minecraft.getInstance().font, width, height, mouseX, mouseY, "");
         closeButton.render(graphics, mouseX, mouseY, partialTick);
     }

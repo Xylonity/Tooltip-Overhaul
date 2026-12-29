@@ -33,10 +33,6 @@ public class ColorUtils {
         return (red << 16) | (green << 8) | blue;
     }
 
-    public static int dimAccent(int accent) {
-        return ((red(accent) * 11 / 20) << 16) | ((green(accent) * 11 / 20) << 8) | (blue(accent) * 11 / 20);
-    }
-
     public static int getIconBackgroundColor(TooltipContext context, int fallback) {
         String color = Optional.ofNullable(context.getFrameData()).map(CustomFrameData::getIconBackgroundColor).orElse(TooltipsConfig.ICON_BACKGROUND_COLOR);
         return color.isBlank() || color.equalsIgnoreCase("default") ? fallback : ConfigColorParser.parseColor(color);

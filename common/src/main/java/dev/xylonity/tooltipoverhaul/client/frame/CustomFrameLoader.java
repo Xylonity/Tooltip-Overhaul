@@ -22,6 +22,9 @@ public class CustomFrameLoader {
     private static final String CONFIG_SUBDIR = "tooltipoverhaul";
     public static final ResourceLocation DEFAULT_SOURCE = ResourceLocation.fromNamespaceAndPath(TooltipOverhaul.MOD_ID, CONFIG_SUBDIR + "/" + CONFIG_PATH);
 
+    // Mods whose frames are inside this jar, so they aren't loaded if the mod is missing
+    private static final Set<String> BUNDLED_MODS = Set.of("clanginghowl", "royalvariations");
+
     private static final Gson GSON = new GsonBuilder()
             .registerTypeAdapter(CustomFrameData.class, new CustomFrameDataDeserializer())
             .registerTypeAdapter(CustomFrameConfig.class, new CustomFrameConfigDeserializer())
@@ -75,6 +78,11 @@ public class CustomFrameLoader {
         final TreeMap<ResourceLocation, Resource> found = new TreeMap<>(resources.listResources(CONFIG_SUBDIR, id -> id.getPath().endsWith(CONFIG_PATH)));
         for (final Map.Entry<ResourceLocation, Resource> entry : found.entrySet()) {
             if (entry.getKey().equals(DEFAULT_SOURCE)) {
+                continue;
+            }
+
+            final String namespace = entry.getKey().getNamespace();
+            if (BUNDLED_MODS.contains(namespace) && !TooltipOverhaul.PLATFORM.isModLoaded(namespace)) {
                 continue;
             }
 

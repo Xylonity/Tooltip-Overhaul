@@ -1,0 +1,350 @@
+{
+  "frames": [
+    {
+      "items": [
+        "clanginghowl:blaze_burner",
+        "clanginghowl:blaze_fuel",
+        "clanginghowl:blaze_fuel_cylinder",
+        "clanginghowl:flamethrower",
+        "clanginghowl:jet_boots",
+        "clanginghowl:flame_spewer"
+      ],
+      "borderType": "gradient",
+      "innerFrameCornerType": "default",
+      "gradientType": "custom",
+      "gradientColors": [
+        "#691A1A",
+        "#BB6210",
+        "#671B11"
+      ],
+      "texture": "tooltipoverhaul:textures/overlay/fire_frame.png",
+      "backgroundCornerType": "default",
+      "iconBorderStyle": "style_1",
+      "iconBackgroundColor": "#101010",
+      "iconBorderColor": "#362525",
+      "tooltipLayout": "badge",
+      "dividerLineColor": "#D15A3A",
+      "specialEffect": "cinder",
+      "effectSettings": {
+        "cinder": {
+          "speed": 0.73333335,
+          "intensity": 0.8933333,
+          "density": 0.5833333,
+          "variation": 0.0
+        }
+      },
+      "name": "Fire Items"
+    },
+    {
+      "items": [
+        "clanginghowl:advanced_electronics",
+        "clanginghowl:advanced_energy_battery",
+        "clanginghowl:battery_panel",
+        "clanginghowl:energy_battery",
+        "clanginghowl:energy_intensive_battery",
+        "clanginghowl:portable_charger",
+        "clanginghowl:small_energy_battery",
+        "clanginghowl:advanced_chainsaw",
+        "clanginghowl:advanced_chainsword",
+        "clanginghowl:advanced_hand_drill",
+        "clanginghowl:energy_glove",
+        "clanginghowl:tendon_strengthener",
+        "clanginghowl:x_ray_goggles",
+        "clanginghowl:stationary_charging_station",
+        "clanginghowl:industrial_adjustable_wrench"
+      ],
+      "texture": "tooltipoverhaul:textures/overlay/silver_frame.png",
+      "gradientColors": [
+        "#BF4F38",
+        "#5A6477",
+        "#672C2C"
+      ],
+      "specialEffect": "rim_light, storm",
+      "effectSettings": {
+        "rim_light": {
+          "colors": [
+            "#3BA4CC",
+            "#4956C9",
+            "#DED3FC"
+          ],
+          "thickness": 0.7083333,
+          "density": 1.55,
+          "speed": 3.3666666
+        },
+        "storm": {
+          "speed": 0.4,
+          "intensity": 0.34,
+          "density": 0.5,
+          "size": 0.745,
+          "thickness": 1.0,
+          "glow": 1.25,
+          "variation": 76.0,
+          "turbulence": 0.67,
+          "colors": [
+            "#567FB5",
+            "#7ED4ED",
+            "#F3F8FF"
+          ]
+        }
+      },
+      "gradientType": "custom",
+      "name": "Electrical Items"
+    },
+    {
+      "items": [
+        "clanginghowl:broken_steel_lamp",
+        "clanginghowl:broken_crystal_former"
+      ],
+      "specialEffect": "eruption",
+      "effectSettings": {
+        "eruption": {
+          "speed": 1.0666667,
+          "intensity": 0.33333334,
+          "density": 0.38333333,
+          "size": 0.50666666,
+          "colors": [
+            "#FFE42A",
+            "#FFD36B",
+            "#FFF4C8"
+          ]
+        }
+      },
+      "name": "Broken Electronics"
+    },
+    {
+      "items": [
+        "clanginghowl:extraterrestrial_energy_crystal",
+        "clanginghowl:huge_extraterrestrial_energy_cluster",
+        "clanginghowl:large_extraterrestrial_energy_cluster",
+        "clanginghowl:medium_extraterrestrial_energy_cluster",
+        "clanginghowl:small_extraterrestrial_energy_cluster",
+        "clanginghowl:extraterrestrial_energy_crystal_block"
+      ],
+      "specialEffect": "crystals, sonar",
+      "effectSettings": {
+        "crystals": {
+          "colors": [
+            "#DFECEE",
+            "#A6C8EA",
+            "#9482DA"
+          ],
+          "density": 1.0,
+          "intensity": 1.0,
+          "speed": 1.0
+        },
+        "sonar": {
+          "speed": 0.5,
+          "intensity": 0.34333333,
+          "density": 0.45,
+          "size": 1.0,
+          "thickness": 1.405,
+          "glow": 0.3,
+          "waveSpacing": 1.625,
+          "colors": [
+            "#A9E4F0",
+            "#97B8E7",
+            "#CEB5E2"
+          ]
+        }
+      },
+      "name": "Energy Crystals"
+    },
+    {
+      "items": [
+        "clanginghowl:blood_spreader_spawn_egg",
+        "clanginghowl:carcass_spawn_egg",
+        "clanginghowl:chunk_of_technoflesh",
+        "clanginghowl:consummate_nest",
+        "clanginghowl:extraterrestrial_reaper_spawn_egg",
+        "clanginghowl:flesh_maiden_spawn_egg",
+        "clanginghowl:hanging_technoflesh",
+        "clanginghowl:heart_of_decay_spawn_egg",
+        "clanginghowl:hematoma_lump",
+        "clanginghowl:hematoma_spawn_egg",
+        "clanginghowl:nerve_endings",
+        "clanginghowl:prowler_spawn_egg",
+        "clanginghowl:techno_heart",
+        "clanginghowl:technoflesh_block",
+        "clanginghowl:technoflesh_membrane",
+        "clanginghowl:technoflesh_nest",
+        "clanginghowl:technoflesh_slab",
+        "clanginghowl:tubular_technoflesh",
+        "clanginghowl:attraction_device",
+        "clanginghowl:techno_optics"
+      ],
+      "texture": "tooltipoverhaul:textures/overlay/silver_frame.png",
+      "backgroundCornerType": "rounded",
+      "gradientType": "custom",
+      "gradientColors": [
+        "#A72F53",
+        "#601A2F",
+        "#341414"
+      ],
+      "iconBackgroundColor": "#0F0F0F",
+      "iconBorderColor": "#3F1515",
+      "iconBorderStyle": "style_2",
+      "dividerLineType": "gradient_ornament",
+      "effectSettings": {
+        "prism": {
+          "speed": 3.5333333,
+          "intensity": 0.28,
+          "density": 1.0,
+          "variation": 0.0,
+          "saturation": 1.4133333,
+          "fieldScale": 1.8133334,
+          "distortion": 1.0,
+          "sharpness": 1.0,
+          "colors": [
+            "#AA213E",
+            "#651835",
+            "#E61E27"
+          ]
+        }
+      },
+      "specialEffect": "prism",
+      "name": "Technoflesh"
+    },
+    {
+      "texture": "tooltipoverhaul:textures/overlay/silver_frame.png",
+      "backgroundCornerType": "rounded",
+      "gradientType": "custom",
+      "gradientColors": [
+        "#A72F53",
+        "#4A4E63",
+        "#341414"
+      ],
+      "iconBackgroundColor": "#0F0F0F",
+      "iconBorderColor": "#3F1515",
+      "iconBorderStyle": "style_2",
+      "dividerLineType": "gradient_ornament",
+      "effectSettings": {
+        "prism": {
+          "speed": 3.5333333,
+          "intensity": 0.28,
+          "density": 1.0,
+          "variation": 0.0,
+          "saturation": 1.4133333,
+          "fieldScale": 1.8133334,
+          "distortion": 1.0,
+          "sharpness": 1.0,
+          "colors": [
+            "#AA213E",
+            "#651835",
+            "#E61E27"
+          ]
+        },
+        "storm": {
+          "colors": [
+            "#DA0834",
+            "#92071C",
+            "#FF8278"
+          ],
+          "intensity": 0.21333334,
+          "speed": 0.53333336
+        }
+      },
+      "specialEffect": "storm",
+      "name": "Technoflesh Electronics",
+      "items": [
+        "clanginghowl:bloody_battery",
+        "clanginghowl:reanimator"
+      ]
+    },
+    {
+      "items": [
+        "clanginghowl:cryogenic_frost",
+        "clanginghowl:cryogenic_fuel",
+        "clanginghowl:cryogenic_icicle",
+        "clanginghowl:frozen_technoflesh"
+      ],
+      "texture": "tooltipoverhaul:textures/overlay/frost_frame.png",
+      "gradientType": "custom",
+      "gradientColors": [
+        "#C9EEFF",
+        "#87ABE2",
+        "#4C648A"
+      ],
+      "specialEffect": "snowfall",
+      "effectSettings": {
+        "snowfall": {
+          "speed": 0.6333333,
+          "intensity": 0.66333336,
+          "density": 0.51666665
+        }
+      },
+      "name": "Cryogen"
+    },
+    {
+      "items": [
+        "clanginghowl:energy_fiber",
+        "clanginghowl:energy_barrier_generator"
+      ],
+      "texture": "tooltipoverhaul:textures/overlay/silver_frame.png",
+      "gradientType": "custom",
+      "gradientColors": [
+        "#C9DEE5",
+        "#4F607E",
+        "#383A43"
+      ],
+      "effectSettings": {
+        "shield": {
+          "speed": 0.6333333,
+          "intensity": 0.5833333,
+          "density": 0.71666664,
+          "size": 1.4966667,
+          "thickness": 1.46,
+          "glow": 0.62,
+          "saturation": 1.0,
+          "colors": [
+            "#6BBBCF",
+            "#5DBDDD",
+            "#E6F6FF"
+          ]
+        }
+      },
+      "specialEffect": "shield",
+      "name": "Barrier"
+    },
+    {
+      "texture": "tooltipoverhaul:textures/overlay/silver_frame.png",
+      "gradientType": "custom",
+      "gradientColors": [
+        "#88CFE7",
+        "#212633",
+        "#4B536F"
+      ],
+      "effectSettings": {
+        "shield": {
+          "speed": 0.6333333,
+          "intensity": 0.5833333,
+          "density": 0.71666664,
+          "size": 1.4966667,
+          "thickness": 1.46,
+          "glow": 0.62,
+          "saturation": 1.0,
+          "colors": [
+            "#6BBBCF",
+            "#5DBDDD",
+            "#E6F6FF"
+          ]
+        },
+        "comets": {
+          "speed": 0.56666666,
+          "intensity": 0.79333335,
+          "density": 0.5,
+          "size": 1.3591666,
+          "colors": [
+            "#4CB8FF",
+            "#4961A6",
+            "#A7EDFF"
+          ]
+        }
+      },
+      "specialEffect": "comets, shield",
+      "name": "Barrier Block",
+      "items": [
+        "clanginghowl:barrier_of_extraterrestrial_activity"
+      ]
+    }
+  ]
+}

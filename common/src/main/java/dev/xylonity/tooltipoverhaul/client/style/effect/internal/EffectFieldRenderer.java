@@ -30,10 +30,12 @@ public final class EffectFieldRenderer {
             {0xFF70CFC6, 0xFF9390DF, 0xFFE6BC8B, 0xFF70CFC6, 0xFF70CFC6},
             {0xFF6CDFB8, 0xFF947ADC, 0xFFB1EAD5, 0xFF6CDFB8, 0xFF6CDFB8},
             {0xFF5ABBB5, 0xFF879CDB, 0xFFD9A6BF, 0xFFE5DFC9, 0xFF5ABBB5},
-            {0xFF659DCF, 0xFFB2A5E6, 0xFFE4C49A, 0xFFD3A2C6, 0xFFD8E8F1}
+            {0xFF659DCF, 0xFFB2A5E6, 0xFFE4C49A, 0xFFD3A2C6, 0xFFD8E8F1},
+            {0xFF8878B4, 0xFF453A70, 0xFFD9CDF7, 0xFF8878B4, 0xFF8878B4},
+            {0xFF34B4C8, 0xFF135A8C, 0xFFD8FFF4, 0xFF34B4C8, 0xFF34B4C8}
     };
 
-    private static final int[][] CHANNELS = { {0,1,2,0,0}, {0,1,2,0,0}, {0,1,2,0,0}, {0,1,2,2,0}, {0,1,2,1,1} };
+    private static final int[][] CHANNELS = { {0,1,2,0,0}, {0,1,2,0,0}, {0,1,2,0,0}, {0,1,2,2,0}, {0,1,2,1,1}, {0,1,2,0,0}, {0,1,2,0,0} };
 
     public static void setShader(ShaderInstance loaded) {
         clearMeshes();
@@ -54,11 +56,11 @@ public final class EffectFieldRenderer {
         return shader != null;
     }
 
-    public static void draw(EffectField field, TooltipContext context, EffectClip clip, double time, float interiorVisibility) {
+    public static void draw(EffectField field, TooltipContext context, EffectClip clip, EffectSubject subject, double time, float interiorVisibility) {
         final EffectField.Grid grid = field.grid(clip.width(), clip.height());
         final VertexBuffer mesh = mesh(grid);
 
-        configure(shader, field, grid, time, interiorVisibility);
+        configure(shader, field, grid, subject, time, interiorVisibility);
 
         final Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(context.getPose().last().pose()).translate(clip.left(), clip.top(), 0);
         try {
@@ -92,12 +94,14 @@ public final class EffectFieldRenderer {
         return mesh;
     }
 
-    static void configure(ShaderInstance shader, EffectField field, EffectField.Grid grid, double time, float interiorVisibility) {
+    static void configure(ShaderInstance shader, EffectField field, EffectField.Grid grid, EffectSubject subject, double time, float interiorVisibility) {
         shader.safeGetUniform("FieldKind").set(field.ordinal());
         shader.safeGetUniform("FieldTime").set((float) time);
         shader.safeGetUniform("CanvasSize").set(grid.width(), grid.height());
         shader.safeGetUniform("FieldScale").set(grid.scale(), EffectRuntime.value(FIELD_SCALE), grid.pixelSize());
         shader.safeGetUniform("FieldControls").set(EffectRuntime.value(DISTORTION), EffectRuntime.value(SHARPNESS), EffectRuntime.value(CURTAIN_HEIGHT), EffectRuntime.intensity());
+        shader.safeGetUniform("FieldFlow").set(EffectRuntime.value(SIZE), EffectRuntime.value(TURBULENCE));
+        shader.safeGetUniform("HoverTime").set(subject.hover());
         shader.safeGetUniform("InteriorVisibility").set(interiorVisibility);
         shader.safeGetUniform("Variation").set((int) EffectRuntime.value(VARIATION));
         shader.safeGetUniform("PatternPhase").set(EffectCanvas.patternPhase(80), EffectCanvas.patternPhase(81), EffectCanvas.patternPhase(82));
