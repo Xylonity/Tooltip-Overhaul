@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 
 import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
+import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.withAlpha;
 
 public final class FrameSourceScreen extends AbstractConfigScreen {
 
@@ -70,12 +71,30 @@ public final class FrameSourceScreen extends AbstractConfigScreen {
 
                     @Override
                     public Component label(Entry entry, int index) {
-                        return Component.literal(entry.name() + " / " + relativePath(entry.source()));
+                        return Component.literal(entry.name());
                     }
 
                     @Override
                     public Component description(Entry entry, int index) {
-                        return Component.literal(entry.source().location().getNamespace() + "  ·  " + state(entry));
+                        return Component.literal(entry.source().location().getNamespace() + "/" + relativePath(entry.source()));
+                    }
+
+                    @Override
+                    public int trailingWidth(Entry entry, int index) {
+                        return Math.max(font.width(state(entry)), entry.draft() ? font.width(Component.translatable(key("draft"))) : 0);
+                    }
+
+                    @Override
+                    public void renderTrailing(GuiGraphics graphics, Entry entry, int index, int right, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
+                        final Component state = state(entry);
+                        final int stateY = y + (rowHeight - font.lineHeight * 2 - 2) / 2 + 1;
+                        final int stateColor = !entry.source().primary() && entry.customized() ? accent : selected ? TEXT_DIM : TEXT_MUTED;
+                        graphics.drawString(font, state, right - font.width(state), stateY, withAlpha(stateColor, alpha), false);
+                        if (entry.draft()) {
+                            final Component draft = Component.translatable(key("draft"));
+                            graphics.drawString(font, draft, right - font.width(draft), stateY + font.lineHeight + 2, withAlpha(WARNING, alpha), false);
+                        }
+
                     }
 
                 }, index -> {
@@ -271,9 +290,8 @@ public final class FrameSourceScreen extends AbstractConfigScreen {
         return source.location().getPath().substring("tooltipoverhaul/".length());
     }
 
-    private static String state(Entry entry) {
-        final String state = I18n.get(key(entry.source().primary() ? "user_file" : entry.customized() ? "customized" : "original"));
-        return entry.draft() ? state + "  ·  " + I18n.get(key("draft")) : state;
+    private static Component state(Entry entry) {
+        return Component.translatable(key(entry.source().primary() ? "user_file" : entry.customized() ? "customized" : "original"));
     }
 
     private static String key(String name) {
