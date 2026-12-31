@@ -3,16 +3,31 @@ package dev.xylonity.tooltipoverhaul.client.util;
 import dev.xylonity.tooltipoverhaul.TooltipOverhaul;
 import dev.xylonity.tooltipoverhaul.config.TooltipsConfig;
 import dev.xylonity.tooltipoverhaul.mixin.ClientTextTooltipAccessor;
+
+import com.mojang.serialization.MapCodec;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.PotionItem;
+import net.minecraft.world.item.TippedArrowItem;
+import net.minecraft.world.item.alchemy.Potion;
+import net.minecraft.world.item.enchantment.Enchantment;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -21,17 +36,65 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class ModNameUtils {
 
     private static final Map<String, String> CACHE = new ConcurrentHashMap<>();
+    private static final MapCodec<ResourceLocation> VARIANT_ID = ResourceLocation.CODEC.fieldOf("variant");
+
+    // some item - like a diamond - has no variant defined, which will return empty
+    // A random painting, blank potion/enchantedBook also has no variant.
+    public static Optional<ResourceLocation> getVariantId(ItemStack stack) {
+        final Item item = stack.getItem();
+        final ResourceLocation registryId = BuiltInRegistries.ITEM.getKey(item);
+        final boolean isVanilla = registryId.getNamespace().equals("minecraft");
+
+        if (!isVanilla) {
+            return Optional.empty();
+        }
+
+        if (stack.is(Items.PAINTING) && stack.has(DataComponents.ENTITY_DATA)) {
+            final Optional<ResourceLocation> paintingId = stack.get(DataComponents.ENTITY_DATA).read(VARIANT_ID).result();
+            return paintingId;
+        }
+
+        if ((item instanceof PotionItem || item instanceof TippedArrowItem) && stack.has(DataComponents.POTION_CONTENTS)) {
+            final Optional<Holder<Potion>> potion = stack.get(DataComponents.POTION_CONTENTS).potion();
+            final Optional<ResourceLocation> potionId = potion.flatMap(Holder::unwrapKey).map(ResourceKey::location);
+            return potionId;
+        }
+
+        if (stack.is(Items.ENCHANTED_BOOK) && stack.has(DataComponents.STORED_ENCHANTMENTS)) {
+            final Set<Holder<Enchantment>> enchantments = stack.get(DataComponents.STORED_ENCHANTMENTS).keySet();
+            Optional<ResourceLocation> enchantmentId;
+            if (enchantments.size() == 1) {
+                Holder<Enchantment> enchantmentHolder = enchantments.iterator().next();
+                enchantmentId = enchantmentHolder.unwrapKey().map(ResourceKey::location);
+            } else {
+                enchantmentId = Optional.empty();
+            }
+            return enchantmentId;
+        }
+
+        return Optional.empty();
+    }
+
+    // namespace is not the same as modID.
+    // For generic items like minecraft:painting, a variant can be added by an external mod
+    // which shares nothing except a registry id with vanilla paintings
+    // so it's better to display that external mod, rather than "minecraft".
+    public static String getModId(ItemStack stack) {
+        final Item item = stack.getItem();
+        final String namespace = BuiltInRegistries.ITEM.getKey(item).getNamespace();
+        final Optional<ResourceLocation> variantId = getVariantId(stack);
+
+        return variantId.map(ResourceLocation::getNamespace).orElse(namespace);
+    }
 
     public static String getModName(ItemStack stack) {
-        final String namespace = BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace();
-        return CACHE.computeIfAbsent(namespace, vNamespace -> {
-            if ("minecraft".equals(vNamespace)) {
+        final String modId = getModId(stack);
+        return CACHE.computeIfAbsent(modId, id -> {
+            if ("minecraft".equals(id)) {
                 return "Minecraft";
             }
-
-            return TooltipOverhaul.PLATFORM.getModDisplayName(vNamespace).orElseGet(() -> capitalize(vNamespace));
+            return TooltipOverhaul.PLATFORM.getModDisplayName(id).orElseGet(() -> capitalize(id));
         });
-
     }
 
     /**

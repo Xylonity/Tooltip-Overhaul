@@ -3,6 +3,7 @@ package dev.xylonity.tooltipoverhaul.client.util;
 import com.google.common.collect.Lists;
 import dev.xylonity.tooltipoverhaul.client.frame.CustomFrameData;
 import dev.xylonity.tooltipoverhaul.client.render.TooltipContext;
+import dev.xylonity.tooltipoverhaul.client.util.ModNameUtils;
 import dev.xylonity.tooltipoverhaul.config.TooltipsConfig;
 import dev.xylonity.tooltipoverhaul.mixin.ClientTextTooltipAccessor;
 import net.minecraft.ChatFormatting;
@@ -11,6 +12,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
@@ -61,7 +63,16 @@ public class TextUtils {
         final List<ClientTooltipComponent> result = new ArrayList<>(components);
         final int insertionIndex = ModNameUtils.hasTrailingModName(result, stack) ? result.size() - 1 : result.size();
 
-        result.add(insertionIndex, ClientTooltipComponent.create(Component.literal(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()).withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText()));
+        final ResourceLocation registryId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        final Optional<ResourceLocation> variantId = ModNameUtils.getVariantId(stack);
+
+        if (variantId.isPresent()) {
+            final MutableComponent variantIdText = Component.literal("> " + variantId.get().toString());
+            result.add(insertionIndex, ClientTooltipComponent.create(variantIdText.withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText()));
+        }
+
+        final MutableComponent registryIdText = Component.literal(registryId.toString());
+        result.add(insertionIndex, ClientTooltipComponent.create(registryIdText.withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText()));
 
         return result;
     }
