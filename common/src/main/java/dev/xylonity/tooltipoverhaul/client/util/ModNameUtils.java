@@ -5,7 +5,6 @@ import dev.xylonity.tooltipoverhaul.config.TooltipsConfig;
 import dev.xylonity.tooltipoverhaul.mixin.ClientTextTooltipAccessor;
 
 import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.DataResult;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
@@ -42,8 +41,8 @@ public final class ModNameUtils {
     // some item - like a diamond - has no variant defined, which will return empty
     // A random painting, blank potion/enchantedBook also has no variant.
     public static Optional<ResourceLocation> getVariantId(ItemStack stack) {
-        Item item = stack.getItem();
-        ResourceLocation registryId = BuiltInRegistries.ITEM.getKey(item);
+        final Item item = stack.getItem();
+        final ResourceLocation registryId = BuiltInRegistries.ITEM.getKey(item);
         final boolean isVanilla = registryId.getNamespace().equals("minecraft");
 
         if (!isVanilla) {
@@ -56,13 +55,13 @@ public final class ModNameUtils {
         }
 
         if ((item instanceof PotionItem || item instanceof TippedArrowItem) && stack.has(DataComponents.POTION_CONTENTS)) {
-            Optional<Holder<Potion>> potion = stack.get(DataComponents.POTION_CONTENTS).potion();
+            final Optional<Holder<Potion>> potion = stack.get(DataComponents.POTION_CONTENTS).potion();
             final Optional<ResourceLocation> potionId = potion.flatMap(Holder::unwrapKey).map(ResourceKey::location);
             return potionId;
         }
 
         if (stack.is(Items.ENCHANTED_BOOK) && stack.has(DataComponents.STORED_ENCHANTMENTS)) {
-            Set<Holder<Enchantment>> enchantments = stack.get(DataComponents.STORED_ENCHANTMENTS).keySet();
+            final Set<Holder<Enchantment>> enchantments = stack.get(DataComponents.STORED_ENCHANTMENTS).keySet();
             Optional<ResourceLocation> enchantmentId;
             if (enchantments.size() == 1) {
                 Holder<Enchantment> enchantmentHolder = enchantments.iterator().next();
@@ -81,14 +80,11 @@ public final class ModNameUtils {
     // which shares nothing except a registry id with vanilla paintings
     // so it's better to display that external mod, rather than "minecraft".
     public static String getModId(ItemStack stack) {
-        Item item = stack.getItem();
-        String namespace = BuiltInRegistries.ITEM.getKey(item).getNamespace();
-        Optional<ResourceLocation> variantId = getVariantId(stack);
-        if (variantId.isEmpty()) {
-            return namespace;
-        } else {
-            return variantId.get().getNamespace();
-        }
+        final Item item = stack.getItem();
+        final String namespace = BuiltInRegistries.ITEM.getKey(item).getNamespace();
+        final Optional<ResourceLocation> variantId = getVariantId(stack);
+
+        return variantId.map(ResourceLocation::getNamespace).orElse(namespace);
     }
 
     public static String getModName(ItemStack stack) {
