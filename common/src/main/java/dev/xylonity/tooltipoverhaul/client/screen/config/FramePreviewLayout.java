@@ -10,6 +10,8 @@ final class FramePreviewLayout {
             return new Layout(List.of(), 1, 0, 0);
         }
 
+        final float margin = Math.min(36, height / 4);
+
         Layout best = null;
         for (int columns = 1; columns <= (comparison ? Math.min(2, sizes.size()) : 1); columns++) {
             final int rows = (sizes.size() + columns - 1) / columns;
@@ -28,7 +30,7 @@ final class FramePreviewLayout {
                 contentHeight += value;
             }
 
-            float fit = Math.min(comparison ? 1 : 1.25f, Math.min(Math.max(1, width - 36) / Math.max(1, contentWidth), Math.max(1, height - 36) / Math.max(1, contentHeight)));
+            float fit = Math.min(comparison ? 1 : 1.25f, Math.min(Math.max(1, width - 36) / Math.max(1, contentWidth), Math.max(1, height - margin) / Math.max(1, contentHeight)));
             final float scale = fit * (float) zoom;
             if (best != null && best.scale() >= scale) {
                 continue;

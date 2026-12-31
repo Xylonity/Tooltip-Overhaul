@@ -4,7 +4,15 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+
+import org.jetbrains.annotations.Nullable;
+import java.util.ArrayList;
+import java.util.List;
+
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
 
 /**
  * Common screen shared by the complete configuration screen family
@@ -22,6 +30,9 @@ abstract class AbstractConfigScreen extends Screen {
 
     protected final ConfigModalHost modals = new ConfigModalHost();
 
+    private @Nullable List<FormattedCharSequence> widgetTooltip;
+    private ClientTooltipPositioner widgetTooltipPositioner;
+
     protected AbstractConfigScreen(Component title, Screen parent, int accent) {
         super(title);
         this.parent = parent;
@@ -30,8 +41,15 @@ abstract class AbstractConfigScreen extends Screen {
 
     @Override
     protected final void init() {
+        ConfigMotion.resetFrameClock();
         modals.clear();
         initScreen();
+    }
+
+    @Override
+    public void removed() {
+        modals.clear();
+        super.removed();
     }
 
     /**
@@ -44,32 +62,71 @@ abstract class AbstractConfigScreen extends Screen {
         ;;
     }
 
+    /**
+     * The title lines up with the first column of text below it
+     */
+    protected int titleX() {
+        return MARGIN + ConfigNavigationList.TEXT_INSET;
+    }
+
+    /**
+     * Where the title has to end
+     */
+    protected int titleRight() {
+        return width - MARGIN;
+    }
+
+    /**
+     * Has to be the first thing drawn
+     */
     protected final void renderScreenShell(GuiGraphics graphics, String description) {
-        ConfigScreenStyle.renderBackground(graphics, width, height, ConfigScreenStyle.HEADER_HEIGHT, accent);
-        ConfigScreenStyle.renderBrandedHeader(graphics, font, width, title.getString(), description, openedAt);
+        ConfigMotion.advanceFrame();
+        widgetTooltip = null;
+        ConfigScreenStyle.renderBackground(graphics, width, height);
+        renderBrandedHeader(graphics, font, titleX(), titleRight() - titleX(), title.getString(), description, openedAt);
+    }
+
+    @Override
+    public void setTooltipForNextRenderPass(List<FormattedCharSequence> tooltip, ClientTooltipPositioner positioner, boolean override) {
+        if (widgetTooltip == null || override) {
+            widgetTooltip = tooltip;
+            widgetTooltipPositioner = positioner;
+        }
+
     }
 
     protected final void returnToParent() {
         minecraft.setScreen(parent);
     }
 
-    protected final void addCenteredFooterButtons(int buttonWidth, int gap, FooterAction... actions) {
+    protected final List<FlatButton> addCenteredFooterButtons(int buttonWidth, FooterAction... actions) {
+        final List<FlatButton> buttons = new ArrayList<>();
+        final int gap = 6;
         final int totalWidth = buttonWidth * actions.length + gap * Math.max(0, actions.length - 1);
         final int startX = (width - totalWidth) / 2;
-        final int buttonY = height - 26;
+        final int buttonY = height - FOOTER_BUTTONS;
         for (int index = 0; index < actions.length; index++) {
             final FooterAction action = actions[index];
             final FlatButton button = new FlatButton(startX + index * (buttonWidth + gap), buttonY, buttonWidth, 18, action.label(),
-                    ignored -> action.press().run(), accent, action.primary()).withEntranceDelay(action.entranceDelay());
-            addRenderableWidget(button);
+                    ignored -> action.press().run(), accent, action.primary()).withEntranceAt(footerEntrance(index));
+            buttons.add(addRenderableWidget(button));
         }
 
+        return buttons;
+    }
+
+    protected final long footerEntrance(int index) {
+        return openedAt + 160L + index * 40L;
     }
 
     /**
      * Renders the modal above the screen own overlays
      */
     protected final void renderModalLayer(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (widgetTooltip != null && !modals.isOpen()) {
+            ConfigTooltipRenderer.render(graphics, font, widgetTooltip, widgetTooltipPositioner, mouseX, mouseY, width, height);
+        }
+
         graphics.pose().pushPose();
 
         graphics.pose().translate(0, 0, MODAL_LAYER_Z);
@@ -154,14 +211,9 @@ abstract class AbstractConfigScreen extends Screen {
     protected record FooterAction(
             Component label,
             Runnable press,
-            boolean primary,
-            int entranceDelay
+            boolean primary
     ) {
-
-        protected FooterAction(Component label, Runnable press, boolean primary) {
-            this(label, press, primary, 0);
-        }
-
+        ;;
     }
 
 }

@@ -9,7 +9,6 @@ import dev.xylonity.tooltipoverhaul.client.style.effect.internal.EffectSettings;
 import dev.xylonity.tooltipoverhaul.config.TooltipsConfig;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import dev.xylonity.tooltipoverhaul.config.parser.ConfigColorParser;
 import net.minecraft.client.resources.language.I18n;
@@ -29,13 +28,17 @@ import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.*;
  */
 public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
 
-    private static final int BLUE = 0xFF70B7FF;
     private static final String[] SETTINGS = { "speed", "intensity", "density" };
     private static final EffectParameter[] PARAMETERS = EffectParameter.values();
 
     private final List<String> active = new ArrayList<>();
     private final ConfigSlider[] sliders = new ConfigSlider[SETTINGS.length + PARAMETERS.length];
     private final float[] previous = new float[sliders.length];
+
+    /// Values the effect has when the entry sets nothing for it
+    private final float[] inherited = new float[sliders.length];
+    private int[] inheritedPalette;
+
     private String selected = EffectCatalog.IDS.get(0);
     private boolean combined;
     private int[] palette;
@@ -50,7 +53,7 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
     }
 
     private EffectEditorScreen(Screen parent, JsonObject root, JsonObject entry, ItemStack sample, int accent, Consumer<JsonObject> apply, boolean settings) {
-        super(text("effect_editor"), parent, root, entry, sample, accent, apply);
+        super(text("effect_title"), parent, root, entry, sample, accent, apply);
         this.settings = settings;
         final JsonObject resolved = FrameTemplates.resolve(this.root, this.draft);
         String effects = resolved.has("specialEffect") ? resolved.get("specialEffect").getAsString() : TooltipsConfig.EFFECTS;
@@ -84,14 +87,13 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
 
     @Override
     protected void addToolbarWidgets() {
-        int x = previewLeft();
-        int width = previewWidth();
-        addRenderableWidget(new FlatButton(x + 6, formTop() + 4, width - 12, 18, text(combined ? "effect_combined" : "effect_solo"),
+        addRenderableWidget(new FlatButton(previewLeft(), formTop(), previewWidth(), 18, text(combined ? "effect_combined" : "effect_solo"),
                 button -> {
                         syncControls();
                         combined = !combined;
                         rebuildScreen();
         }, accent));
+
     }
 
     @Override
@@ -99,40 +101,26 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
         clearControls();
         Arrays.fill(sliders, null);
 
-        EffectSettings values = EffectSettings.parse(FrameTemplates.resolve(root, draft)).forEffect(selected, false);
-        palette = values.colors().isEmpty() ? EffectCatalog.palette(selected) : values.colors().stream().mapToInt(Integer::intValue).toArray();
+        final JsonObject bare = draft.deepCopy();
+        removeSettings(bare);
+
+        final EffectSettings values = resolveSettings(draft);
+        final EffectSettings base = resolveSettings(bare);
+        palette = paletteOf(values);
+        inheritedPalette = paletteOf(base);
 
         final int x = formLeft() + 8;
         final int width = formWidth() - 22;
-        addControl(new FlatButton(x, 0, width - 54, 18, text(active.contains(selected) ? "effect_disable" : "effect_enable"), button -> {
-            syncControls();
-            if (!active.remove(selected)) {
-                active.add(selected);
-            }
-
-            saveActive();
-            buildControls();
-        }, accent, active.contains(selected)), Component.literal(effectName(selected)), "specialEffect");
-
-        FlatButton earlier = new FlatButton(x + width - 50, 0, 23, 18, Component.literal("\u2190"), button -> reorder(-1), accent);
-        FlatButton later = new FlatButton(x + width - 23, 0, 23, 18, Component.literal("\u2192"), button -> reorder(1), accent);
-
-        final int index = active.indexOf(selected);
-
-        earlier.active = index > 0;
-        later.active = index >= 0 && index < active.size() - 1;
-
-        earlier.setTooltip(Tooltip.create(text("effect_earlier")));
-        later.setTooltip(Tooltip.create(text("effect_later")));
-
-        addControl(earlier, text("effect_earlier"), "effectOrderEarlier");
-        addControl(later, text("effect_later"), "effectOrderLater");
+        addOrderedControl(new ToggleButton(active.contains(selected), accent, this::toggleSelected),
+                new OrderStepper(() -> active.indexOf(selected), active::size, text("effect_earlier"), text("effect_later"), this::reorder),
+                Component.literal(effectName(selected)), "specialEffect");
 
         if (!settings) {
             return;
         }
 
         final float[] initial = {values.speed(), values.intensity(), values.density()};
+        final float[] baseInitial = {base.speed(), base.intensity(), base.density()};
         final float[] maximum = {EffectSettings.MAX_SPEED, 1, EffectSettings.MAX_DENSITY};
         for (int i = 0; i < sliders.length; i++) {
             final EffectParameter parameter = i < SETTINGS.length ? null : PARAMETERS[i - SETTINGS.length];
@@ -141,26 +129,18 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
             }
 
             previous[i] = parameter == null ? initial[i] : values.value(parameter);
+            inherited[i] = parameter == null ? baseInitial[i] : base.value(parameter);
             sliders[i] = new ConfigSlider(x + width / 2, 0, width / 2, 18, parameter == null ? 0 : parameter.minimum(),
                     parameter == null ? maximum[i] : parameter.maximum(), previous[i], parameter != null && parameter.integer(), accent);
 
             final String key = settingKey(i);
             sliders[i].setMessage(text("effect_" + key));
-            String camelKey = parameter != null ? "effectSettings." + selected + "." + key : switch (i) {
-                case 0 -> "effectSpeed";
-                case 1 -> "effectIntensity";
-                default -> "effectDensity";
-            };
-
-            final String descriptionKey = parameter == null
-                    ? "tooltipoverhaul.config.frames.field." + camelKey + ".desc"
-                    : "tooltipoverhaul.config.frames.effect_" + key + ".desc";
+            final String descriptionKey = "tooltipoverhaul.config.frames.effect_" + key + ".desc";
 
             final int slot = i;
-            final float fallback = parameter == null ? 1f : parameter.defaultValue();
             addControl(sliders[i], text("effect_" + key),
                     I18n.exists(descriptionKey) ? I18n.get(descriptionKey) : "",
-                    camelKey, () -> {sliders[slot].setValueRaw(fallback);syncControls();
+                    "effectSettings." + selected + "." + key, () -> sliders[slot].differsFrom(inherited[slot]), () -> {sliders[slot].setValueRaw(inherited[slot]);syncControls();
             });
 
         }
@@ -180,18 +160,18 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
                 writePalette();
             });
             final Component label = Component.translatable("tooltipoverhaul.config.frames.effect_color", i + 1);
-            addColorControl(colorBox, label, "effectSettings." + selected + ".colors[" + i + "]", () -> 0xFF000000 | palette[channel], (x0, y0) -> {
+            addColorControl(colorBox, label, "", "effectSettings." + selected + ".colors[" + i + "]", () -> 0xFF000000 | palette[channel], anchor -> {
                 syncControls();
-                modals.open(new ColorLevelPicker(x0, y0, HEADER_HEIGHT - 2, this.width, height, accent, palette[channel], false, false, argb -> {
+                modals.open(new ColorLevelPicker(anchor, accent, palette[channel], false, false, argb -> {
                     palette[channel] = 0xFF000000 | argb & 0xFFFFFF;
                     writePalette();
                     colorBox.setValue(formatHex(0xFF000000 | palette[channel], false));
                 }));
 
-            }, () -> {
+            }, () -> palette[channel] != inheritedPalette[channel], () -> {
 
                 syncControls();
-                palette[channel] = EffectCatalog.palette(selected)[channel];
+                palette[channel] = inheritedPalette[channel];
                 writePalette();
                 colorBox.setValue(formatHex(0xFF000000 | palette[channel], false));
             });
@@ -199,16 +179,9 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
         }
 
         addControl(new FlatButton(x, 0, width, 18, text("effect_inherit"), button -> {
-            if (draft.has("effectSettings")) {
-                draft.getAsJsonObject("effectSettings").remove(selected);
-                if (draft.getAsJsonObject("effectSettings").size() == 0) {
-                    draft.remove("effectSettings");
-                }
-
-            }
-
-            buildControls();
-        }, accent), text("effect_inherit"), "effectSettings." + selected);
+            removeSettings(draft);
+            refreshControls();
+        }, accent), text("effect_inherit"), text("effect_inherit.desc").getString(), "effectSettings." + selected);
 
     }
 
@@ -217,11 +190,8 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
     }
 
     private void writePalette() {
-        if (Arrays.equals(palette, EffectCatalog.palette(selected))) {
-            if (draft.has("effectSettings") && draft.getAsJsonObject("effectSettings").has(selected)) {
-                effectValues().remove("colors");
-            }
-
+        if (Arrays.equals(palette, inheritedPalette)) {
+            removeSetting("colors");
             return;
         }
 
@@ -239,15 +209,73 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
         }
 
         final JsonObject settings = draft.getAsJsonObject("effectSettings");
-        if (!settings.has(selected)) {
-            settings.add(selected, new JsonObject());
+        final String key = settingsKey(draft);
+        if (!settings.has(key)) {
+            settings.add(key, new JsonObject());
         }
 
-        return settings.getAsJsonObject(selected);
+        return settings.getAsJsonObject(key);
+    }
+
+    private String settingsKey(JsonObject entry) {
+        //the entry may still use an old name of the effect
+        if (entry.has("effectSettings")) {
+            for (final String key : entry.getAsJsonObject("effectSettings").keySet()) {
+                if (EffectCatalog.canonical(key).equals(selected)) {
+                    return key;
+                }
+
+            }
+
+        }
+
+        return selected;
+    }
+
+    private void removeSettings(JsonObject entry) {
+        if (!entry.has("effectSettings")) {
+            return;
+        }
+
+        final JsonObject settings = entry.getAsJsonObject("effectSettings");
+        settings.remove(settingsKey(entry));
+        if (settings.size() == 0) {
+            entry.remove("effectSettings");
+        }
+
+    }
+
+    private void removeSetting(String key) {
+        if (!draft.has("effectSettings") || !draft.getAsJsonObject("effectSettings").has(settingsKey(draft))) {
+            return;
+        }
+
+        effectValues().remove(key);
+        if (effectValues().size() == 0) {
+            removeSettings(draft);
+        }
+
+    }
+
+    private EffectSettings resolveSettings(JsonObject entry) {
+        return EffectSettings.parse(FrameTemplates.resolve(root, entry)).forEffect(selected, false);
+    }
+
+    private int[] paletteOf(EffectSettings values) {
+        return values.colors().isEmpty() ? EffectCatalog.palette(selected) : values.colors().stream().mapToInt(Integer::intValue).toArray();
     }
 
     private void saveActive() {
         draft.addProperty("specialEffect", active.isEmpty() ? "none" : String.join(", ", active));
+    }
+
+    private void toggleSelected() {
+        syncControls();
+        if (!active.remove(selected)) {
+            active.add(selected);
+        }
+
+        saveActive();
     }
 
     private void reorder(int delta) {
@@ -261,7 +289,6 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
         active.remove(from);
         active.add(to, selected);
         saveActive();
-        buildControls();
     }
 
     @Override
@@ -277,7 +304,13 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
             }
 
             previous[i] = value;
-            effectValues().addProperty(settingKey(i), value);
+            if (sliders[i].differsFrom(inherited[i])) {
+                effectValues().addProperty(settingKey(i), value);
+            }
+            else {
+                removeSetting(settingKey(i));
+            }
+
         }
 
     }
@@ -307,33 +340,18 @@ public final class EffectEditorScreen extends AbstractFrameSubEditorScreen {
     }
 
     @Override
-    protected int entryLeadingWidth(int index) {
-        return 14;
+    protected String entryDetail(int index) {
+        final int order = active.indexOf(EffectCatalog.IDS.get(index));
+        return order < 0 ? "" : Integer.toString(order + 1);
     }
 
     @Override
-    protected int entryTrailingWidth(int index) {
-        String id = EffectCatalog.IDS.get(index);
-        return active.contains(id) ? font.width(Integer.toString(active.indexOf(id) + 1)) + 3 : 0;
-    }
-
-    @Override
-    protected void renderEntryLeading(GuiGraphics graphics, int index, int x, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
+    protected void renderEntryIcon(GuiGraphics graphics, int index, int x, int y, int alpha) {
         if (active.contains(EffectCatalog.IDS.get(index))) {
-            ConfigIconButton.drawDiamond(graphics, x + 5, y + (rowHeight - 2) / 2, withAlpha(BLUE, alpha));
+            PixelIcon.CHECK.draw(graphics, x + 5, y + 6, withAlpha(accent, alpha));
         }
         else {
-            graphics.fill(x + 3, y + rowHeight / 2 - 1, x + 6, y + rowHeight / 2 + 2, withAlpha(0x494952, alpha));
-        }
-
-    }
-
-    @Override
-    protected void renderEntryTrailing(GuiGraphics graphics, int index, int right, int y, int rowHeight, int alpha, boolean selected, boolean hovered) {
-        final String id = EffectCatalog.IDS.get(index);
-        if (active.contains(id)) {
-            final String order = Integer.toString(active.indexOf(id) + 1);
-            graphics.drawString(font, order, right - font.width(order), y + (rowHeight - 2 - font.lineHeight) / 2 + 1, withAlpha(0x527BA8, alpha), false);
+            graphics.fill(x + 6, y + 6, x + 9, y + 9, withAlpha(FIELD_BORDER_HOVER, alpha));
         }
 
     }

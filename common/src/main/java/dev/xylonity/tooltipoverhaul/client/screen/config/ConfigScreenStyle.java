@@ -1,7 +1,6 @@
 package dev.xylonity.tooltipoverhaul.client.screen.config;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import dev.xylonity.tooltipoverhaul.client.util.AnimationUtils;
 import dev.xylonity.tooltipoverhaul.config.wrapper.AutoConfig;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -9,127 +8,175 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 
 import java.lang.reflect.Field;
 import java.util.Locale;
 
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigMotion.*;
 import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.*;
 
+/**
+ * shared palette, shapes and texts
+ */
 final class ConfigScreenStyle {
 
     static final int HEADER_HEIGHT = 46;
+    static final int MARGIN = 12;
+
+    static final int FOOTER_HEIGHT = 40;
+    static final int FOOTER_BUTTONS = 30;
+
+    static final int FORM_PADDING = 5;
+    static final int SCROLLBAR_ZONE = 10;
+
+    static final int SECTION_HEIGHT = 20;
+
     static final int DEFAULT_ACCENT = 0xFF4A9EFF;
 
-    static void renderBackground(GuiGraphics graphics, int width, int height, int headerHeight, int accent) {
-        graphics.fill(0, 0, width, height, 0xFF0E0E0E);
+    static final int BACKGROUND = 0x0E0E10;
+    static final int SURFACE = 0x131316;
+    static final int SURFACE_BORDER = 0x1F1F24;
+    static final int ROW = 0x18181C;
+    static final int ROW_HOVER = 0x1E1E23;
+    static final int FIELD = 0x222228;
+    static final int FIELD_HOVER = 0x2A2A31;
+    static final int FIELD_BORDER = 0x2E2E35;
+    static final int FIELD_BORDER_HOVER = 0x3C3C44;
+    static final int INPUT = 0x0D0D10;
+    static final int INPUT_HOVER = 0x111114;
+    static final int INPUT_BORDER = 0x2A2A31;
+    static final int TEXT = 0xECECEE;
+    static final int TEXT_LABEL = 0xD2D2D6;
+    static final int TEXT_SOFT = 0xA8A8AE;
+    static final int TEXT_DIM = 0x8C8C93;
+    static final int TEXT_MUTED = 0x6E6E75;
+    static final int TEXT_FAINT = 0x4A4A50;
+    static final int WARNING = 0xE89A52;
+    static final int ERROR = 0xD65050;
 
-        final float pulse = 0.5f + 0.5f * (float) Math.sin(Util.getMillis() / 900.0);
-        final float breath = 0.45f + 0.55f * pulse;
-        int[] channels = rgb(accent);
-        final int glowWidth = Math.min(220, width / 2);
-        for (int x = 0; x < glowWidth; x += 2) {
-            final float progress = (float) x / glowWidth;
-            int alpha = (int) (0x2A * (1f - progress * progress) * breath);
-            if (alpha > 0) {
-                graphics.fill(x, 0, x + 2, headerHeight, (alpha << 24) | (channels[0] << 16) | (channels[1] << 8) | channels[2]);
-            }
-
-        }
-
-        for (int i = 0; i < 24; i++) {
-            int alpha = (int) (26 * ((float) i / 24) * ((float) i / 24));
-            if (alpha > 0) {
-                graphics.fill(0, height - 24 + i, width, height - 23 + i, alpha << 24);
-            }
-
-        }
-
+    static void renderBackground(GuiGraphics graphics, int width, int height) {
+        graphics.fill(0, 0, width, height, opaque(BACKGROUND));
     }
 
-    static void renderBrandedHeader(GuiGraphics graphics, Font font, int width, String title, String description, long openedAt) {
-        for (int i = 0; i < HEADER_HEIGHT; i++) {
-            int alpha = Math.max(0, 60 - i * 2);
-            if (alpha > 0) {
-                graphics.fill(0, i, width, i + 1, alpha << 24);
-            }
-
-        }
-
-        final String heading = title.toUpperCase(Locale.ROOT);
+    static void renderBrandedHeader(GuiGraphics graphics, Font font, int x, int maxWidth, String title, String description, long openedAt) {
         final boolean hasDescription = !description.isEmpty();
-        final int titleY = hasDescription ? 12 : 19;
-        final long now = Util.getMillis();
-        final float titleProgress = AnimationUtils.easeOutCubic(Mth.clamp((now - openedAt) / 240f, 0f, 1f));
-        final float descriptionProgress = AnimationUtils.easeOutCubic(Mth.clamp((now - openedAt - 80) / 240f, 0f, 1f));
-
-        final int titleAlpha = (int) (0xFF * titleProgress);
-        if (titleAlpha >= 0x10) {
-            graphics.drawString(font, heading, 16 - (int) ((1f - titleProgress) * 6f), titleY, withAlpha(0xFFFFFF, titleAlpha), false);
-        }
-
-        final int descriptionAlpha = (int) (0xFF * descriptionProgress);
-        if (hasDescription && descriptionAlpha >= 0x10) {
-            graphics.drawString(font, description, 16 - (int) ((1f - descriptionProgress) * 6f), titleY + font.lineHeight + 4, withAlpha(0x888888, descriptionAlpha), false);
+        final int titleY = hasDescription ? 13 : (HEADER_HEIGHT - font.lineHeight) / 2;
+        final long elapsed = Util.getMillis() - openedAt;
+        drawRising(graphics, font, ellipsize(font, title, Style.EMPTY.withBold(true), maxWidth), x, titleY, 0xFFFFFF, ease(elapsed / 380f));
+        if (hasDescription) {
+            drawRising(graphics, font, Component.literal(ellipsize(font, description, maxWidth)), x, titleY + font.lineHeight + 3, TEXT_MUTED, ease((elapsed - 70) / 380f));
         }
 
     }
 
-    static void renderSectionHeader(GuiGraphics graphics, Font font, String section, int x, int y, int width, int accent) {
-        renderSectionHeader(graphics, font, section, x, y, width, accent, 0xFF);
-    }
-
-    static void renderSectionHeader(GuiGraphics graphics, Font font, String section, int x, int y, int width, int accent, int alpha) {
-        if (alpha < 0x10) {
+    static void renderSectionHeader(GuiGraphics graphics, Font font, String section, int x, float y, float entrance) {
+        if (entrance <= 0f) {
             return;
         }
 
-        final String label = section.toUpperCase(Locale.ROOT);
-        final int textX = x + 12;
-        final int lineY = y + 8;
-        graphics.fill(x + 3, lineY, x + 8, lineY + 1, withAlpha(accent, Math.round(0xB0 * alpha / 255f)));
-        graphics.drawString(font, label, textX, y + 4, withAlpha(0x585858, alpha), false);
+        final int top = Mth.floor(y);
+        final float fade = pushFade(graphics, entrance);
+        graphics.pose().pushPose();
+        graphics.pose().translate(0f, (y - top) + (1f - entrance) * 3f, 0f);
+        graphics.drawString(font, section, x + ConfigFormEntry.TEXT_INSET, top + SECTION_HEIGHT - font.lineHeight - 4, opaque(TEXT_MUTED), false);
+        graphics.pose().popPose();
+        popFade(graphics, fade);
+    }
 
-        final int lineStart = textX + font.width(label) + 6;
-        if (lineStart < x + width) {
-            graphics.fill(lineStart, lineY, x + width, lineY + 1, (Math.round(0x20 * alpha / 255f) << 24) | 0xFFFFFF);
+    static int opaque(int rgb) {
+        return 0xFF000000 | rgb;
+    }
+
+    /**
+     * Color for anything drawn on top of the accent
+     */
+    static int onAccent(int accent) {
+        return red(accent) * 299 + green(accent) * 587 + blue(accent) * 114 > 150 * 1000 ? 0x141417 : 0xFFFFFF;
+    }
+
+    static void rounded(GuiGraphics graphics, int x0, int y0, int x1, int y1, int color, int radius) {
+        if (radius <= 0 || x1 - x0 <= radius * 2 || y1 - y0 <= radius * 2) {
+            graphics.fill(x0, y0, x1, y1, color);
+            return;
+        }
+
+        graphics.fill(x0 + radius, y0, x1 - radius, y1, color);
+        for (int i = 0; i < radius; i++) {
+            final int inset = radius - i;
+            graphics.fill(x0 + i, y0 + inset, x0 + i + 1, y1 - inset, color);
+            graphics.fill(x1 - i - 1, y0 + inset, x1 - i, y1 - inset, color);
         }
 
     }
 
-    static void drawNotchedBorder(GuiGraphics graphics, int x0, int y0, int x1, int y1, int color) {
-        graphics.fill(x0 + 2, y0, x1 - 2, y0 + 1, color);
-        graphics.fill(x0 + 2, y1 - 1, x1 - 2, y1, color);
-        graphics.fill(x0, y0 + 2, x0 + 1, y1 - 2, color);
-        graphics.fill(x1 - 1, y0 + 2, x1, y1 - 2, color);
-        graphics.fill(x0 + 1, y0 + 1, x0 + 2, y0 + 2, color);
-        graphics.fill(x1 - 2, y0 + 1, x1 - 1, y0 + 2, color);
-        graphics.fill(x0 + 1, y1 - 2, x0 + 2, y1 - 1, color);
-        graphics.fill(x1 - 2, y1 - 2, x1 - 1, y1 - 1, color);
+    static void outline(GuiGraphics graphics, int x0, int y0, int x1, int y1, int color) {
+        graphics.fill(x0 + 1, y0, x1 - 1, y0 + 1, color);
+        graphics.fill(x0 + 1, y1 - 1, x1 - 1, y1, color);
+        graphics.fill(x0, y0 + 1, x0 + 1, y1 - 1, color);
+        graphics.fill(x1 - 1, y0 + 1, x1, y1 - 1, color);
     }
 
-    static void drawCard(GuiGraphics graphics, int x0, int y0, int x1, int y1, int background, int border) {
-        graphics.fill(x0 + 1, y0 + 1, x1 - 1, y1 - 1, background);
-        drawNotchedBorder(graphics, x0, y0, x1, y1, border);
+    /**
+     * Bordered box
+     */
+    static void frame(GuiGraphics graphics, int x0, int y0, int x1, int y1, int fill, int border, int radius) {
+        if (radius < 2) {
+            graphics.fill(x0 + 1, y0 + 1, x1 - 1, y1 - 1, fill);
+            outline(graphics, x0, y0, x1, y1, border);
+            return;
+        }
+
+        rounded(graphics, x0 + 1, y0 + 1, x1 - 1, y1 - 1, fill, 1);
+
+        graphics.fill(x0 + 2, y0, x1 - 2, y0 + 1, border);
+        graphics.fill(x0 + 2, y1 - 1, x1 - 2, y1, border);
+        graphics.fill(x0, y0 + 2, x0 + 1, y1 - 2, border);
+        graphics.fill(x1 - 1, y0 + 2, x1, y1 - 2, border);
+
+        graphics.fill(x0 + 1, y0 + 1, x0 + 2, y0 + 2, border);
+        graphics.fill(x1 - 2, y0 + 1, x1 - 1, y0 + 2, border);
+        graphics.fill(x0 + 1, y1 - 2, x0 + 2, y1 - 1, border);
+        graphics.fill(x1 - 2, y1 - 2, x1 - 1, y1 - 1, border);
     }
 
-    static void drawColorSwatch(GuiGraphics graphics, int x, int y, int size, int argb, int accent, boolean hovered, int alpha) {
-        final int border = buttonBorder(accent, hovered ? 1f : 0f);
-        graphics.fill(x + 1, y + 1, x + size - 1, y + size - 1, (alpha << 24) | (argb & 0x00FFFFFF));
-        drawNotchedBorder(graphics, x, y, x + size, y + size, (alpha << 24) | (border & 0x00FFFFFF));
+    static void renderPanel(GuiGraphics graphics, int x0, int y0, int x1, int y1) {
+        frame(graphics, x0, y0, x1, y1, opaque(SURFACE), opaque(SURFACE_BORDER), 2);
+    }
 
-        final int red = (argb >>> 16) & 255, green = (argb >>> 8) & 255, blue = argb & 255;
-        final boolean bright = red * 299 + green * 587 + blue * 114 > 128 * 1000;
-        final int arrow = (Math.round(alpha * (hovered ? 1f : 0.8f)) << 24) | (bright ? 0x000000 : 0xFFFFFF);
-        final int ax = x + size - 5, ay = y + size - 5;
+    static String ellipsize(Font font, String text, int maxWidth) {
+        if (font.width(text) <= maxWidth) {
+            return text;
+        }
 
+        return font.plainSubstrByWidth(text, Math.max(0, maxWidth - font.width("..."))).stripTrailing() + "...";
+    }
+
+    static Component ellipsize(Font font, String text, Style style, int maxWidth) {
+        final Component full = Component.literal(text).withStyle(style);
+        if (font.width(full) <= maxWidth) {
+            return full;
+        }
+
+        String cut = text;
+        while (!cut.isEmpty() && font.width(Component.literal(cut + "...").withStyle(style)) > maxWidth) {
+            cut = cut.substring(0, cut.length() - 1);
+        }
+
+        return Component.literal(cut.stripTrailing() + "...").withStyle(style);
+    }
+
+    static void drawColorSwatch(GuiGraphics graphics, int x, int y, int size, int argb, boolean hovered) {
+        frame(graphics, x, y, x + size, y + size, opaque(argb), opaque(hovered ? TEXT_SOFT : FIELD_BORDER_HOVER), 1);
+
+        final int arrow = withAlpha(onAccent(argb), hovered ? 0xFF : 0xCC);
+        final int ax = x + size - 5;
+        final int ay = y + size - 5;
         graphics.fill(ax, ay, ax + 3, ay + 1, arrow);
         graphics.fill(ax + 1, ay + 1, ax + 2, ay + 2, arrow);
-    }
-
-    static int buttonBorder(int accent, float hover) {
-        return 0xFF000000 | mixRgb(0x3A3A3E, accent, AnimationUtils.smoothstep(0f, 1f, hover));
     }
 
     static void restoreGuiRenderState(GuiGraphics graphics) {
@@ -142,43 +189,6 @@ final class ConfigScreenStyle {
         RenderSystem.depthMask(true);
 
         RenderSystem.enableDepthTest();
-    }
-
-    static void drawRoundedCard(GuiGraphics graphics, int x0, int y0, int x1, int y1, int background, int border) {
-        graphics.fill(x0 + 2, y0, x1 - 2, y0 + 1, border);
-        graphics.fill(x0 + 1, y0 + 1, x1 - 1, y0 + 2, border);
-        graphics.fill(x0, y0 + 2, x0 + 1, y1 - 2, border);
-        graphics.fill(x1 - 1, y0 + 2, x1, y1 - 2, border);
-        graphics.fill(x0 + 1, y1 - 2, x1 - 1, y1 - 1, border);
-        graphics.fill(x0 + 2, y1 - 1, x1 - 2, y1, border);
-        graphics.fill(x0 + 2, y0 + 1, x1 - 2, y1 - 1, background);
-        graphics.fill(x0 + 1, y0 + 2, x1 - 1, y1 - 2, background);
-    }
-
-    static void drawCardHoverFx(GuiGraphics graphics, int left, int top, int width, int height, float animation, int accent, int seed) {
-        if (animation <= 0.1f || height < 12) {
-            return;
-        }
-
-        final int[] channels = rgb(accent);
-        final long time = Util.getMillis();
-        for (int i = 0; i < 7; i++) {
-            final long period = 1700L + Math.floorMod((long) seed * 31L + i * 197L, 900L);
-            final long offset = Math.floorMod((long) seed * 137L + i * 311L, period);
-            final float phase = Math.floorMod(time + offset, period) / (float) period;
-            final float horizontal = Math.floorMod((long) seed * 53L + i * 419L, 1000L) / 1000f;
-            final float sway = (float) Math.sin(phase * Math.PI * 2.0 + i * 1.3) * 2f;
-            final int x = (int) (left + 5 + horizontal * (width - 10) + sway);
-            final int y = (int) (top + height - 4 - phase * (height - 8));
-            final int alpha = (int) (Math.sin(phase * Math.PI) * animation * 0x66);
-            if (alpha < 6) {
-                continue;
-            }
-
-            final int size = i % 3 == 0 ? 2 : 1;
-            graphics.fill(x, y, x + size, y + size, (alpha << 24) | (channels[0] << 16) | (channels[1] << 8) | channels[2]);
-        }
-
     }
 
     static String resolveTitle(Class<?> type) {

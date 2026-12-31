@@ -44,6 +44,10 @@ final class FrameEditorDocument {
     private final List<JsonObject> templates = new ArrayList<>();
     private final boolean loadFailed;
 
+    //what the file holds (without the draft)
+    private JsonObject savedRoot = new JsonObject();
+    private State saved = new State(List.of(), List.of());
+
     FrameEditorDocument(Path file) {
         this(file, () -> Files.exists(file) ? Files.newBufferedReader(file, StandardCharsets.UTF_8) : new StringReader("{}"));
     }
@@ -55,7 +59,7 @@ final class FrameEditorDocument {
 
     private FrameEditorDocument(Path file, IoSupplier<Reader> input) {
         this.file = file;
-        this.draftFile = file.resolveSibling(file.getFileName() + ".draft.json");
+        this.draftFile = CustomFrameSource.draftOf(file);
 
         JsonObject loaded = new JsonObject();
         boolean failed = false;
@@ -63,6 +67,8 @@ final class FrameEditorDocument {
             final JsonElement parsed = JsonParser.parseReader(reader);
             loaded = parsed.isJsonNull() ? new JsonObject() : parsed.getAsJsonObject();
             validateStructure(loaded);
+            savedRoot = loaded.deepCopy();
+            saved = entriesOf(savedRoot);
             if (Files.exists(draftFile)) {
                 try (Reader draftReader = Files.newBufferedReader(draftFile, StandardCharsets.UTF_8)) {
                     final JsonObject savedDraft = JsonParser.parseReader(draftReader).getAsJsonObject();
@@ -91,7 +97,10 @@ final class FrameEditorDocument {
 
         this.root = loaded;
         this.loadFailed = failed;
-        readEntries();
+        if (!failed) {
+            setEntries(entriesOf(root));
+        }
+
         if (!failed && lastDraft != null) {
             templates.clear();
             lastDraft.getAsJsonArray("editorTemplates").forEach(value -> templates.add(value.getAsJsonObject().deepCopy()));
@@ -117,6 +126,45 @@ final class FrameEditorDocument {
 
     boolean hasDraft() {
         return lastDraft != null;
+    }
+
+    boolean isFileChanged() {
+        return !loadFailed && !new State(frames, templates).equals(saved);
+    }
+
+    State snapshot() {
+        return new State(frames, templates).copy();
+    }
+
+    void restore(State state) {
+        setEntries(state.copy());
+        syncRoot();
+    }
+
+    void revertContent() {
+        for (final String key : new ArrayList<>(root.keySet())) {
+            root.remove(key);
+        }
+
+        savedRoot.deepCopy().entrySet().forEach(entry -> root.add(entry.getKey(), entry.getValue()));
+        setEntries(entriesOf(root));
+    }
+
+    String deleteDraft() {
+        if (lastDraft == null) {
+            return null;
+        }
+
+        try {
+            Files.deleteIfExists(draftFile);
+            lastDraft = null;
+            return null;
+        }
+        catch (Exception exception)  {
+            TooltipOverhaul.LOGGER.error("Frame editor could not delete draft {}", draftFile, exception);
+            return messageOf(exception);
+        }
+
     }
 
     String saveDraft() {
@@ -184,6 +232,8 @@ final class FrameEditorDocument {
             }
 
             writeAtomically(file, root, true);
+            savedRoot = root.deepCopy();
+            saved = snapshot();
             Files.deleteIfExists(draftFile);
             lastDraft = null;
             return null;
@@ -218,11 +268,16 @@ final class FrameEditorDocument {
 
     }
 
-    private void readEntries() {
-        if (loadFailed) {
-            return;
-        }
+    private void setEntries(State state) {
+        frames.clear();
+        frames.addAll(state.frames());
+        templates.clear();
+        templates.addAll(state.templates());
+    }
 
+    private static State entriesOf(JsonObject root) {
+        final List<JsonObject> frames = new ArrayList<>();
+        final List<JsonObject> templates = new ArrayList<>();
         if (root.has("frames") && root.get("frames").isJsonArray()) {
             for (JsonElement element : root.getAsJsonArray("frames")) {
                 if (element.isJsonObject()) {
@@ -247,6 +302,7 @@ final class FrameEditorDocument {
 
         }
 
+        return new State(frames, templates);
     }
 
     private static void validateStructure(JsonObject root) {
@@ -309,6 +365,18 @@ final class FrameEditorDocument {
 
     private static String messageOf(Exception exception) {
         return exception.getMessage() != null ? exception.getMessage() : exception.getClass().getSimpleName();
+    }
+
+    ///Everything the editor is able to change
+    record State(
+            List<JsonObject> frames,
+            List<JsonObject> templates
+    ) {
+
+        State copy() {
+            return new State(frames.stream().map(JsonObject::deepCopy).toList(), templates.stream().map(JsonObject::deepCopy).toList());
+        }
+
     }
 
 }

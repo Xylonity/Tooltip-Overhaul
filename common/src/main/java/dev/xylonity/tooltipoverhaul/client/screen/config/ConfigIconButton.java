@@ -8,8 +8,10 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.buttonBorder;
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.drawCard;
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigMotion.approach;
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
+import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.mixRgb;
+import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.withAlpha;
 
 /**
  * Small textured pixel icons with accessible names (per resource location)
@@ -25,8 +27,9 @@ final class ConfigIconButton extends Button {
         MENU("icon_menu", 9, 9, 1, 1),
         PLAY("icon_play", 9, 9, 1, 1),
         QUESTION("icon_question", 9, 9),
-        REPEAT("icon_repeat", 9, 11, 1, 1),
+        RELOAD("icon_reload", 9, 9),
         RESIZE_PANEL("icon_resize_panel", 11, 9),
+        RESTART("icon_restart", 9, 9),
         SEARCH("icon_search", 9, 9),
         TEMPLATES("icon_templates", 9, 9),
         TRASH("icon_trash", 9, 9);
@@ -52,22 +55,24 @@ final class ConfigIconButton extends Button {
     }
 
     private final Icon icon;
-    private final int accent;
+    private float hoverAnimation;
 
-    ConfigIconButton(int x, int y, int width, Icon icon, Component label, OnPress action, int accent) {
+    ConfigIconButton(int x, int y, int width, Icon icon, Component label, OnPress action) {
         super(x, y, width, 18, label, action, DEFAULT_NARRATION);
         this.icon = icon;
-        this.accent = accent;
         setTooltip(Tooltip.create(label));
     }
 
     @Override
     protected void renderWidget(GuiGraphics graphics, int mx, int my, float delta) {
-        drawCard(graphics, getX(), getY(), getX() + width, getY() + height, isHoveredOrFocused() ? 0xFF24242B : 0xFF161618, buttonBorder(accent, isHoveredOrFocused() ? 1f : 0f));
-        final int x = getX() + (width - icon.width) / 2;
-        final int y = getY() + (height - icon.height) / 2;
-        final int color = !active ? 0xFF55555D : isHoveredOrFocused() ? accent : 0xFFC6C6D0;
-        drawIcon(graphics, icon, x, y, color);
+        final boolean lit = active && isHovered();
+        hoverAnimation = approach(hoverAnimation, lit ? 1f : 0f, lit ? 18f : 8f);
+        drawFace(graphics, icon, getX(), getY(), width, height, hoverAnimation, active ? 0xFF : 0x60);
+    }
+
+    static void drawFace(GuiGraphics graphics, Icon icon, int x, int y, int width, int height, float hover, int iconAlpha) {
+        frame(graphics, x, y, x + width, y + height, opaque(mixRgb(FIELD, FIELD_HOVER, hover)), opaque(mixRgb(FIELD_BORDER, FIELD_BORDER_HOVER, hover)), 1);
+        drawIcon(graphics, icon, x + (width - icon.width) / 2, y + (height - icon.height) / 2, withAlpha(mixRgb(0x9A9AA1, 0xFFFFFF, hover), iconAlpha));
     }
 
     static void drawIcon(GuiGraphics graphics, Icon icon, int x, int y, int color) {
@@ -79,6 +84,8 @@ final class ConfigIconButton extends Button {
 
         graphics.flush();
 
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         RenderSystem.setShaderColor(saved[0] * red, saved[1] * green, saved[2] * blue, saved[3] * alpha);
         try {
             graphics.blit(icon.texture, x + icon.offsetX, y + icon.offsetY, 0, 0, icon.width, icon.height, icon.width, icon.height);
@@ -87,14 +94,6 @@ final class ConfigIconButton extends Button {
         }
         finally {
             RenderSystem.setShaderColor(saved[0], saved[1], saved[2], saved[3]);
-        }
-
-    }
-
-    static void drawDiamond(GuiGraphics graphics, int cx, int cy, int color) {
-        for (int row = -3; row <= 3; row++) {
-            final int half = 3 - Math.abs(row);
-            graphics.fill(cx - half, cy + row, cx + half + 1, cy + row + 1, color);
         }
 
     }

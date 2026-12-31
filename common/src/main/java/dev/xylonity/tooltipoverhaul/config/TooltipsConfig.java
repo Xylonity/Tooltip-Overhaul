@@ -318,7 +318,7 @@ public final class TooltipsConfig {
             comment = "Effects. Options: bubbles, cinder, crystals, echo, fireflies, galaxy, magic_orbs, speed_lines, nebula, " +
                     "spiral, white_dust, metal_shining, rim_light, ripples, sonar, stars, fireflies_2, steel_shining, floating_stars, " +
                     "prism, snowfall, opal, aurora, fluorite, astral, comets, storm, sunbeams, fireworks, eruption, " +
-                    "searchlights, blasts, firebreath, shield, lasers, missiles, wisps, matrix, hearts. You can chain effects together, for example: " +
+                    "searchlights, blasts, firebreath, shield, lasers, missiles, wisps, matrix, hearts, smoke, undersea. You can chain effects together, for example: " +
                     "'white_dust, nebula'"
     )
     public static String EFFECTS = "";
@@ -402,7 +402,7 @@ public final class TooltipsConfig {
                     "linear it is the edge the fade starts from (top_*, bottom_*, left, right; middle fades top and bottom). color = " +
                     "ARGB hex in #AARRGGBB. radius = relative size factor (e.g. radius 0.4); for linear, the fade depth as a fraction " +
                     "of the panel. extraPositionX / extraPositionY = additional offset as a percentage of the tooltip height / width, " +
-                    "respectively."
+                    "respectively. An optional seventh value, disabled, keeps the vignette without drawing it."
     )
     public static String VIGNETTES = "";
 

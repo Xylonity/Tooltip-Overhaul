@@ -16,6 +16,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 
 import java.lang.reflect.Field;
@@ -23,6 +24,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
@@ -35,20 +37,16 @@ final class ConfigFieldBinding {
     private final Object defaultValue;
     private final int accent;
     private final ConfigModalHost modals;
-    private final int screenWidth;
-    private final int screenHeight;
     private final Runnable beforeSubEditor;
     private final AbstractWidget widget;
 
-    ConfigFieldBinding(Field field, ConfigEntry meta, Object snapshotValue, int accent, ConfigModalHost modals, int screenWidth, int screenHeight, Runnable beforeSubEditor) {
+    ConfigFieldBinding(Field field, ConfigEntry meta, Object snapshotValue, int accent, ConfigModalHost modals, Runnable beforeSubEditor) {
         this.field = field;
         this.meta = meta;
         this.snapshotValue = snapshotValue;
         this.defaultValue = ConfigManager.getCodeDefault(field);
         this.accent = accent;
         this.modals = modals;
-        this.screenWidth = screenWidth;
-        this.screenHeight = screenHeight;
         this.beforeSubEditor = beforeSubEditor;
         this.widget = createWidget();
     }
@@ -66,36 +64,36 @@ final class ConfigFieldBinding {
         final Class<?> type = field.getType();
         try {
             if (type == boolean.class) {
-                return new ToggleButton(0, 0, 44, 18, field.getBoolean(null), accent);
+                return new ToggleButton(field.getBoolean(null), accent);
             }
 
             if (meta.slider() && Double.isFinite(meta.min()) && Double.isFinite(meta.max())) {
                 final boolean isInt = type == int.class || type == long.class;
-                return new ConfigSlider(0, 0, 120, 18, meta.min(), meta.max(), ((Number) field.get(null)).doubleValue(), isInt, accent);
+                return new ConfigSlider(0, 0, ConfigSlider.preferredWidth(meta.min(), meta.max(), isInt), 18, meta.min(), meta.max(), ((Number) field.get(null)).doubleValue(), isInt, accent);
             }
 
             if (isTooltipLayout()) {
-                return enumButton(100, TooltipLayout.Style.values(), TooltipLayout.Style.fromString((String) field.get(null)));
+                return enumButton(TooltipLayout.Style.values(), TooltipLayout.Style.fromString((String) field.get(null)));
             }
 
             if (isIconAppearAnimation()) {
-                return enumButton(120, IconAnimation.values(), IconAnimation.fromString((String) field.get(null)));
+                return enumButton(IconAnimation.values(), IconAnimation.fromString((String) field.get(null)));
             }
 
             if (isPreviewPanelSideTriangles()) {
-                return enumButton(100, PreviewPanelDecorations.SideTriangles.values(), PreviewPanelDecorations.SideTriangles.fromString((String) field.get(null)));
+                return enumButton(PreviewPanelDecorations.SideTriangles.values(), PreviewPanelDecorations.SideTriangles.fromString((String) field.get(null)));
             }
 
             if (isPreviewPanelCornerType()) {
-                return enumButton(100, PreviewPanelDecorations.CornerType.values(), PreviewPanelDecorations.CornerType.fromString((String) field.get(null)));
+                return enumButton(PreviewPanelDecorations.CornerType.values(), PreviewPanelDecorations.CornerType.fromString((String) field.get(null)));
             }
 
             if (isPreviewPanelBackgroundCornerType()) {
-                return enumButton(100, PreviewPanelDecorations.BackgroundCornerType.values(), PreviewPanelDecorations.BackgroundCornerType.fromString((String) field.get(null)));
+                return enumButton(PreviewPanelDecorations.BackgroundCornerType.values(), PreviewPanelDecorations.BackgroundCornerType.fromString((String) field.get(null)));
             }
 
             if (type.isEnum()) {
-                return enumButton(100, (Enum<?>[]) type.getEnumConstants(), (Enum<?>) field.get(null));
+                return enumButton((Enum<?>[]) type.getEnumConstants(), (Enum<?>) field.get(null));
             }
 
             if (isEffects()) {
@@ -107,19 +105,24 @@ final class ConfigFieldBinding {
             }
 
             if (meta.color() && meta.options().length > 0) {
-                return new PresetColorButton(0, 0, 120, 18, Arrays.asList(meta.options()), String.valueOf(field.get(null)), accent, modals, screenWidth, screenHeight);
+                final List<String> presets = Arrays.asList(meta.options());
+                return new PresetColorButton(0, 0, PresetColorButton.preferredWidth(presets), 18, presets, String.valueOf(field.get(null)), accent, modals);
             }
 
             if (type == String.class && meta.options().length > 0) {
-                return optionButton(120, Arrays.asList(meta.options()), optionOf(String.valueOf(field.get(null))));
+                return optionButton(Arrays.asList(meta.options()), optionOf(String.valueOf(field.get(null))));
             }
 
             final String value = String.valueOf(field.get(null));
-            final StyledEditBox box = new StyledEditBox(minecraft.font, 0, 0, value.length() > 20 ? 200 : 120, 18, Component.empty(), accent);
+            final StyledEditBox box = new StyledEditBox(minecraft.font, 0, 0, type != String.class ? 80 : value.length() > 20 ? 200 : 120, 18, Component.empty(), accent);
 
             box.setMaxLength(512);
             box.setValue(value);
             box.setValidator(validatorFor(type));
+            box.setExpandable(type == String.class);
+            if (type == String.class) {
+                box.showEmptyHint();
+            }
 
             return box;
         }
@@ -131,27 +134,26 @@ final class ConfigFieldBinding {
 
     }
 
-    private ConfigOptionButton<Enum<?>> enumButton(int width, Enum<?>[] values, Enum<?> current) {
-        return new ConfigOptionButton<>(0, 0, width, 18, Arrays.asList(values), current, accent, value -> value.name().toLowerCase(Locale.ROOT), value -> {
-            String key = "tooltipoverhaul.config.frames.option." + value.name().toLowerCase(Locale.ROOT);
-            return I18n.exists(key) ? I18n.get(key) : prettify(value.name());
-        }, value -> {
-            ;;
-        }, () -> {
-            ;;
-        }, modals, screenWidth, screenHeight);
-
+    private ConfigOptionButton<Enum<?>> enumButton(Enum<?>[] values, Enum<?> current) {
+        return choiceButton(Arrays.asList(values), current, value -> value.name().toLowerCase(Locale.ROOT));
     }
 
-    private ConfigOptionButton<String> optionButton(int width, List<String> options, String current) {
-        return new ConfigOptionButton<>(0, 0, width, 18, options, current, accent, value -> value, value -> {
-            String key = "tooltipoverhaul.config.frames.option." + value;
-            return I18n.exists(key) ? I18n.get(key) : prettify(value);
-        }, value -> {
+    private ConfigOptionButton<String> optionButton(List<String> options, String current) {
+        return choiceButton(options, current, value -> value);
+    }
+
+    private <T> ConfigOptionButton<T> choiceButton(List<T> options, T current, Function<T, String> id) {
+        final Function<T, String> label = value -> {
+            final String key = "tooltipoverhaul.config.frames.option." + id.apply(value);
+            return I18n.exists(key) ? I18n.get(key) : prettify(id.apply(value));
+        };
+
+        final int widest = options.stream().mapToInt(value -> Minecraft.getInstance().font.width(label.apply(value))).max().orElse(0);
+        return new ConfigOptionButton<>(0, 0, Mth.clamp(widest + 32, 90, 160), 18, options, current, accent, id, label, value -> {
             ;;
         }, () -> {
             ;;
-        }, modals, screenWidth, screenHeight);
+        }, modals);
 
     }
 
@@ -200,6 +202,7 @@ final class ConfigFieldBinding {
 
             TooltipsConfig.VIGNETTES = String.join(", ", raw);
         }));
+
     }
 
     private static Predicate<String> validatorFor(Class<?> type) {
@@ -328,7 +331,15 @@ final class ConfigFieldBinding {
     }
 
     boolean isModified() {
-        if (snapshotValue == null) {
+        return differsFrom(snapshotValue);
+    }
+
+    boolean canReset() {
+        return defaultValue != null && (currentValue() == null || differsFrom(defaultValue));
+    }
+
+    private boolean differsFrom(Object reference) {
+        if (reference == null) {
             return false;
         }
 
@@ -337,11 +348,11 @@ final class ConfigFieldBinding {
             return false;
         }
 
-        if (current instanceof Number number && snapshotValue instanceof Number snapNumber) {
-            return Math.abs(number.doubleValue() - snapNumber.doubleValue()) > 1e-6;
+        if (current instanceof Number number && reference instanceof Number referenceNumber) {
+            return Math.abs(number.doubleValue() - referenceNumber.doubleValue()) > 1e-6;
         }
 
-        return !current.equals(snapshotValue);
+        return !current.equals(reference);
     }
 
     void writeToField() {

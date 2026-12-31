@@ -41,10 +41,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.drawCard;
-import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.dimAccent;
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
 import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.mixRgb;
-import static dev.xylonity.tooltipoverhaul.client.util.ColorUtils.withAlpha;
 
 final class FramePreviewPanel {
 
@@ -79,6 +77,9 @@ final class FramePreviewPanel {
     private int y;
     private int width;
     private int height;
+
+    // Drawn last
+    private @Nullable List<ConfigTooltipRenderer.Line> tooltip;
 
     FramePreviewPanel(int accent) {
         this.accent = accent;
@@ -217,8 +218,9 @@ final class FramePreviewPanel {
 
     void render(GuiGraphics graphics, Font font, int screenWidth, int screenHeight, int mouseX, int mouseY, String validationError) {
         final int right = x + width, bottom = y + height;
-        drawCard(graphics, x, y, right, bottom, 0xE60D0D0F, 0xFF232327);
-        graphics.drawString(font, font.plainSubstrByWidth(I18n.get(key("preview")), Math.max(0, width - 78)), x + 8, y + 9, 0xFF9898A2, false);
+        tooltip = null;
+        renderPanel(graphics, x, y, right, bottom);
+        graphics.drawString(font, ellipsize(font, I18n.get(key("preview")), width - 84), x + ConfigNavigationList.TEXT_INSET, y + 10, opaque(TEXT_MUTED), false);
         renderViewButtons(graphics, mouseX, mouseY);
         if (!hasEntry) {
             return;
@@ -231,7 +233,7 @@ final class FramePreviewPanel {
                     break;
                 }
 
-                graphics.drawString(font, line, x + 10, errorY, 0xFFFF9999, false);
+                graphics.drawString(font, line, x + ConfigNavigationList.TEXT_INSET, errorY, opaque(mixRgb(ERROR, 0xFFFFFF, 0.25f)), false);
                 errorY += font.lineHeight + 2;
             }
 
@@ -294,18 +296,25 @@ final class FramePreviewPanel {
         }
 
         renderItemStrip(graphics, font, mouseX, mouseY);
-        renderInfo(graphics, font, screenWidth, bottom, mouseX, mouseY);
+        renderInfo(graphics, bottom, mouseX, mouseY);
 
         final String zoomLabel = Math.round(fittedScale * 100) + "%";
-        graphics.drawString(font, zoomLabel, right - 8 - font.width(zoomLabel), bottom - 11, 0xFF777782, false);
+        graphics.drawString(font, zoomLabel, right - 8 - font.width(zoomLabel), bottom - 13, opaque(TEXT_MUTED), false);
 
         final String hint = I18n.get(key("preview_controls"));
         if (font.width(hint) < width - 72) {
-            graphics.drawCenteredString(font, hint, x + width / 2, bottom - 11, 0xFF666671);
+            graphics.drawString(font, hint, x + (width - font.width(hint)) / 2, bottom - 13, opaque(TEXT_FAINT), false);
         }
 
-        int control = headerControl(mouseX, mouseY);
-        if (control >= 0) graphics.renderTooltip(font, Component.translatable(key(control == 0 ? "preview_focus" : control == 1 ? "preview_compare" : "preview_fit")), mouseX, mouseY);
+        final int control = headerControl(mouseX, mouseY);
+        if (control >= 0) {
+            tooltip = List.of(ConfigTooltipRenderer.Line.of(Component.translatable(key(control == 0 ? "preview_focus" : control == 1 ? "preview_compare" : "preview_fit"))));
+        }
+
+        if (tooltip != null) {
+            ConfigTooltipRenderer.render(graphics, font, tooltip, mouseX, mouseY, screenWidth, screenHeight, 1f);
+        }
+
     }
 
     private void renderSlot(GuiGraphics graphics, Font font, int screenWidth, int virtualWidth, int virtualHeight, int index, float slotX, float slotY, float scale) {
@@ -372,11 +381,11 @@ final class FramePreviewPanel {
     }
 
     private int stageBottom() {
-        return Math.max(stageTop() + 1, y + height - 58);
+        return Math.max(stageTop() + 1, y + height - 60);
     }
 
     private int stripY() {
-        return y + height - 39;
+        return y + height - 41;
     }
 
     private int stripCapacity() {
@@ -396,7 +405,7 @@ final class FramePreviewPanel {
     }
 
     private int headerButtonX(int control) {
-        return x + width - 64 + control * 20;
+        return x + width - 63 + control * 20;
     }
 
     private int headerControl(double mouseX, double mouseY) {
@@ -413,10 +422,11 @@ final class FramePreviewPanel {
         for (int i = 0; i < 3; i++) {
             int bx = headerButtonX(i), by = y + 5;
             final boolean active = i == (comparison ? 1 : 0);
-            drawCard(graphics, bx, by, bx + 18, by + 18, active ? 0xFF202630 : hovered == i ? 0xFF222227 : 0xFF141416, active ? withAlpha(accent, 0xAA) : 0xFF303038);
-            final int color = active || hovered == i ? accent : 0xFF92929E;
+            final boolean over = hovered == i;
+            frame(graphics, bx, by, bx + 18, by + 18, opaque(active ? mixRgb(SURFACE, accent, 0.2f) : over ? FIELD_HOVER : FIELD), opaque(active ? mixRgb(SURFACE, accent, 0.6f) : over ? FIELD_BORDER_HOVER : FIELD_BORDER), 1);
+            final int color = opaque(active || over ? 0xFFFFFF : TEXT_DIM);
             if (i == 0) {
-                drawCard(graphics, bx + 4, by + 5, bx + 14, by + 13, 0, color);
+                outline(graphics, bx + 4, by + 5, bx + 14, by + 13, color);
             }
             else if (i == 1) {
                 for (int row = 0; row < 2; row++) for (int col = 0; col < 2; col++)
@@ -432,21 +442,26 @@ final class FramePreviewPanel {
 
     private void renderItemStrip(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
         final int bottom = y + height;
-        graphics.fill(x + 8, bottom - 57, x + width - 8, bottom - 56, 0xFF222229);
+        graphics.fill(x + 1, bottom - 59, x + width - 1, bottom - 58, opaque(SURFACE_BORDER));
 
         final String counter = (selectedItem + 1) + " / " + stacks.size();
 
-        graphics.drawString(font, counter, x + width - 8 - font.width(counter), bottom - 51, 0xFF747481, false);
-        graphics.drawString(font, font.plainSubstrByWidth(stacks.get(selectedItem).getHoverName().getString(), Math.max(1, width - 26 - font.width(counter))), x + 8, bottom - 51, 0xFFBCBCC6, false);
-        graphics.drawCenteredString(font, "<", x + 13, stripY() + 7, selectedItem > 0 ? 0xFFA0A0AB : 0xFF41414A);
-        graphics.drawCenteredString(font, ">", x + width - 13, stripY() + 7, selectedItem + 1 < stacks.size() ? 0xFFA0A0AB : 0xFF41414A);
+        graphics.drawString(font, counter, x + width - 8 - font.width(counter), bottom - 53, opaque(TEXT_MUTED), false);
+        graphics.drawString(font, ellipsize(font, stacks.get(selectedItem).getHoverName().getString(), width - 26 - font.width(counter)), x + ConfigNavigationList.TEXT_INSET, bottom - 53, opaque(TEXT_LABEL), false);
+
+        final boolean overStrip = mouseY >= stripY() && mouseY < stripY() + 22;
+        final int previousColor = selectedItem == 0 ? FIELD_BORDER_HOVER : overStrip && mouseX >= x && mouseX < x + 24 ? 0xFFFFFF : TEXT_SOFT;
+        final int nextColor = selectedItem + 1 >= stacks.size() ? FIELD_BORDER_HOVER : overStrip && mouseX >= x + width - 24 && mouseX < x + width ? 0xFFFFFF : TEXT_SOFT;
+        final int chevronY = stripY() + (22 - PixelIcon.CHEVRON_LEFT.height) / 2;
+        PixelIcon.CHEVRON_LEFT.draw(graphics, x + 11, chevronY, opaque(previousColor));
+        PixelIcon.CHEVRON_RIGHT.draw(graphics, x + width - 11 - PixelIcon.CHEVRON_RIGHT.width, chevronY, opaque(nextColor));
 
         int hovered = -1;
         for (int i = 0; i < stripCount(); i++) {
             int index = stripStart() + i, bx = stripLeft() + i * 24, by = stripY();
             final boolean selected = index == selectedItem;
             final boolean over = mouseX >= bx && mouseX < bx + 22 && mouseY >= by && mouseY < by + 22;
-            drawCard(graphics, bx, by, bx + 22, by + 22, selected ? 0xFF202833 : over ? 0xFF25252C : 0xFF151519, selected ? withAlpha(accent, 0xCC) : 0xFF303038);
+            frame(graphics, bx, by, bx + 22, by + 22, opaque(selected ? mixRgb(SURFACE, accent, 0.2f) : over ? ROW_HOVER : ROW), opaque(selected ? mixRgb(SURFACE, accent, 0.7f) : over ? FIELD_BORDER_HOVER : FIELD_BORDER), 1);
             renderItemSafe(graphics, stacks.get(index), bx + 3, by + 3);
             if (over) {
                 hovered = index;
@@ -455,7 +470,7 @@ final class FramePreviewPanel {
         }
 
         if (hovered >= 0) {
-            graphics.renderTooltip(font, stacks.get(hovered).getHoverName(), mouseX, mouseY);
+            tooltip = List.of(ConfigTooltipRenderer.Line.of(stacks.get(hovered).getHoverName()));
         }
 
     }
@@ -508,6 +523,10 @@ final class FramePreviewPanel {
     }
 
     private void renderItemSafe(GuiGraphics graphics, ItemStack stack, int x, int y) {
+        if (ConfigMotion.isTooFaint(stack)) {
+            return;
+        }
+
         if (brokenItems.contains(stack.getItem())) {
             graphics.renderItem(new ItemStack(Items.PAPER), x, y);
             return;
@@ -522,7 +541,7 @@ final class FramePreviewPanel {
 
     }
 
-    private void renderInfo(GuiGraphics graphics, Font font, int screenWidth, int bottom, int mouseX, int mouseY) {
+    private void renderInfo(GuiGraphics graphics, int bottom, int mouseX, int mouseY) {
         final int hidden = totalItems - stacks.size();
         final boolean unknown = !unresolvedIds.isEmpty();
         if (hidden <= 0 && !unknown) {
@@ -530,47 +549,22 @@ final class FramePreviewPanel {
         }
 
         final int badgeX = x + 8;
-        final int badgeY = bottom - 18;
+        final int badgeY = bottom - 16;
         boolean hovered = mouseX >= badgeX && mouseX < badgeX + 11 && mouseY >= badgeY + 1 && mouseY < badgeY + 12;
-        graphics.pose().pushPose();
-
-        graphics.pose().translate(0, 0, 500);
-
-        ConfigIconButton.drawIcon(graphics, ConfigIconButton.Icon.QUESTION, badgeX + 1, badgeY + 2, unknown ? 0xFFCC8040 : hovered ? accent : 0xFFB0B0B0);
+        ConfigIconButton.drawIcon(graphics, ConfigIconButton.Icon.QUESTION, badgeX + 1, badgeY + 2, opaque(unknown ? WARNING : hovered ? 0xFFFFFF : TEXT_DIM));
 
         if (hovered) {
-            final List<FormattedCharSequence> lines = new ArrayList<>();
-            final int maxWidth = Math.min(240, width - 24);
+            tooltip = new ArrayList<>();
             if (hidden > 0) {
-                lines.addAll(font.split(Component.translatable(
-                        "tooltipoverhaul.config.frames.preview_more", hidden), maxWidth));
+                tooltip.add(ConfigTooltipRenderer.Line.of(Component.translatable(key("preview_more"), hidden)));
             }
+
             if (unknown) {
-                lines.addAll(font.split(Component.translatable(
-                        "tooltipoverhaul.config.frames.preview_unknown", String.join(", ", unresolvedIds)), maxWidth));
-            }
-
-            int textWidth = 0;
-            for (FormattedCharSequence line : lines) {
-                textWidth = Math.max(textWidth, font.width(line));
-            }
-
-            final int boxWidth = textWidth + 12;
-            final int boxHeight = lines.size() * (font.lineHeight + 1) - 1 + 10;
-            final int popupX = Math.min(badgeX, screenWidth - 4 - boxWidth);
-            final int popupY = badgeY - boxHeight - 4;
-
-            drawCard(graphics, popupX, popupY, popupX + boxWidth, popupY + boxHeight, 0xF2121214, withAlpha(mixRgb(0x2E2E32, dimAccent(accent), 0.4f), 0xFF));
-
-            int lineY = popupY + 6;
-            for (FormattedCharSequence line : lines) {
-                graphics.drawString(font, line, popupX + 6, lineY, 0xFFDDDDDD, false);
-                lineY += font.lineHeight + 1;
+                tooltip.add(ConfigTooltipRenderer.Line.of(Component.translatable(key("preview_unknown"), String.join(", ", unresolvedIds))));
             }
 
         }
 
-        graphics.pose().popPose();
     }
 
     private void measureSlot(GuiGraphics graphics, Font font, int screenWidth, int index, int virtualWidth, int virtualHeight) {
@@ -612,13 +606,13 @@ final class FramePreviewPanel {
         graphics.pose().scale(scale, scale, 1f);
 
         final int cardWidth = (int) PLACEHOLDER_BOUNDS.width();
-        drawCard(graphics, 0, 0, cardWidth, (int) PLACEHOLDER_BOUNDS.height(), 0xE6151517, 0xFF2E2E32);
+        frame(graphics, 0, 0, cardWidth, (int) PLACEHOLDER_BOUNDS.height(), opaque(ROW), opaque(FIELD_BORDER), 2);
 
         final String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-        graphics.drawString(font, font.plainSubstrByWidth(id, cardWidth - 16), 8, 11, 0xFFB0B0B0, false);
+        graphics.drawString(font, ellipsize(font, id, cardWidth - 18), 9, 12, opaque(TEXT_LABEL), false);
 
         final String reason = I18n.get("tooltipoverhaul.config.frames.preview_unrenderable");
-        graphics.drawString(font, font.plainSubstrByWidth(reason, cardWidth - 16), 8, 27, 0xFF8A5A45, false);
+        graphics.drawString(font, ellipsize(font, reason, cardWidth - 18), 9, 26, opaque(WARNING), false);
 
         graphics.pose().popPose();
     }

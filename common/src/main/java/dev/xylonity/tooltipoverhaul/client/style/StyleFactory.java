@@ -234,6 +234,10 @@ public class StyleFactory {
     private void parseVignetteEntries(String key, List<ITooltipLayer> layers) {
         final List<VignetteEntry> vignetteEntries = VignetteEntry.Parser.from(key);
         for (VignetteEntry entry : vignetteEntries) {
+            if (!entry.enabled()) {
+                continue;
+            }
+
             switch (entry.type()) {
                 case "circular" -> layers.add(new CircularVignette(entry));
                 case "hole" -> layers.add(new CircularHoleVignette(entry));

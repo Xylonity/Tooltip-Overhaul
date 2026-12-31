@@ -25,6 +25,8 @@ public abstract class AmbientEffect implements EffectLayer {
             return;
         }
 
+        final EffectSubject subject = EffectSubject.current();
+
         // Finishing buffered gui layers before switching their blend mode
         context.flush();
 
@@ -53,7 +55,7 @@ public abstract class AmbientEffect implements EffectLayer {
             final double time = EffectRuntime.seconds(context);
             final boolean gpuField = field() != null && clip != null && EffectFieldRenderer.available();
             if (gpuField) {
-                EffectFieldRenderer.draw(field(), context, clip, time, interiorVisibility());
+                EffectFieldRenderer.draw(field(), context, clip, subject, time, interiorVisibility());
                 RenderSystem.setShader(GameRenderer::getPositionColorShader);
             }
 
@@ -62,7 +64,7 @@ public abstract class AmbientEffect implements EffectLayer {
 
                 final BufferBuilder material = tesselator.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
                 try {
-                    drawMaterial(new EffectCanvas(material, context.getPose().last().pose(), left, top, width, height, time, 1, clipped));
+                    drawMaterial(new EffectCanvas(material, context.getPose().last().pose(), left, top, width, height, time, 1, clipped, subject));
                 }
                 finally {
                     submit(clip, material.build());
@@ -73,7 +75,7 @@ public abstract class AmbientEffect implements EffectLayer {
             RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
             final BufferBuilder buffer = tesselator.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
             try {
-                final EffectCanvas canvas = new EffectCanvas(buffer, context.getPose().last().pose(), left, top, width, height, time, interiorVisibility(), clipped);
+                final EffectCanvas canvas = new EffectCanvas(buffer, context.getPose().last().pose(), left, top, width, height, time, interiorVisibility(), clipped, subject);
                 if (gpuField) {
                     drawAfterField(canvas);
                 }

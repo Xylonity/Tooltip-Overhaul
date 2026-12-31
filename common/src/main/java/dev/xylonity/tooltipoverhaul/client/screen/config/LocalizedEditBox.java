@@ -5,6 +5,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 
+import static dev.xylonity.tooltipoverhaul.client.screen.config.ConfigScreenStyle.*;
+
 final class LocalizedEditBox extends StyledEditBox {
 
     private final Font font;
@@ -21,13 +23,13 @@ final class LocalizedEditBox extends StyledEditBox {
 
     @Override
     protected int fieldBackgroundColor() {
-        return showsTranslation() ? 0xFF29292E : super.fieldBackgroundColor();
+        return showsTranslation() ? FIELD : super.fieldBackgroundColor();
     }
 
     @Override
     protected void renderFieldText(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (showsTranslation()) {
-            graphics.drawString(font, font.plainSubstrByWidth(I18n.get(getValue()), getInnerWidth()), getX(), getY(), 0xFFD0D0D0, false);
+            graphics.drawString(font, font.plainSubstrByWidth(I18n.get(getValue()), getInnerWidth()), getX(), getY(), opaque(TEXT_LABEL), false);
         }
         else {
             super.renderFieldText(graphics, mouseX, mouseY, partialTick);
